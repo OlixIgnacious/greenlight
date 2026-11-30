@@ -33,7 +33,7 @@ Seeded, not hardcoded: the app code is generic.
 
 ```bash
 cp .env.example .env              # fill in your site, email and Atlassian API token
-node scripts/seed-jira.mjs        # projects GL + PAY, versions 2.2.0/2.3.0/2.4.0, ~29 issues
+node scripts/seed-jira.mjs        # projects GL + PAY, versions 2.0.0 to 2.4.0, 35 issues
 node scripts/seed-github.mjs      # branches, PRs and production deployments in the demo repo
 # Then, in the development install: GL space settings > Apps > Greenlight > "Load demo history"
 # (labelled past decisions for 2.0.0-2.2.0 and a scope freeze for 2.4.0; development only).
