@@ -156,6 +156,7 @@ export function History({ projectKey }: { projectKey: string }) {
                 <tr key={d.id}>
                   <td>
                     <strong>{d.releaseName}</strong>
+                    {d.seeded && <div className="pill pill--seeded">Seeded demo data</div>}
                   </td>
                   <td>
                     {shortTime(d.decidedAt)}

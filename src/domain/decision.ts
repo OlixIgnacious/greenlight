@@ -37,6 +37,8 @@ export interface Decision {
   decidedBy: string;
   decidedAt: string;
   outcome: { status: OutcomeStatus; evaluatedAt?: string; signals: Signal[] };
+  /** True for demo history written by the development-only seeding step; the UI labels it. */
+  seeded?: boolean;
 }
 
 export interface DecisionInput {

@@ -2,6 +2,13 @@
 
 Resolved [VERIFY] items and design choices (requirements §17.6). Newest first.
 
+## 2026-12-01 (late night): seeded demo history
+
+- **Backdated, labelled demo history** instead of recording decisions by hand (which would all be dated today and give a thin calibration view). `src/demo/demoHistory.ts` writes past decisions for 2.0.0 (Go on Green), 2.1.0 (Go with risk on Amber) and 2.2.0 (Go on Red, the override), and a scope freeze for 2.4.0 that excludes the three late additions, so G7 fires.
+- **Guard rails:** the `seedDemoHistory` resolver refuses unless `getAppContext().environmentType === 'DEVELOPMENT'` and the caller is a project or Jira admin; the button is only shown in development (settings page). Production installs (what judges get) can never write it. Every seeded record has `seeded: true`, and the UI shows a "Seeded demo data" label on it.
+- **Outcomes are not seeded.** They come from the normal outcome check on real Jira data: 2.2.0 is bad because of bugs GL-7 and GL-8 filed against it; 2.0.0 and 2.1.0 are good because their windows closed with no signals.
+- **No new PRs for 2.0.0/2.1.0.** Any new merge to the demo repo's main branch would trigger a deployment that also ships GL-21's `[no-deploy]` commits and removes the G3 demo, so those releases are Jira-only.
+
 ## 2026-12-01 (night): outcomes, History and calibration, issue panel
 
 - **Outcome rule:** for a released version, any signal after the release date makes the decision **bad** immediately; no signals once `releaseDate + outcomeWindowDays` (default 7, a new setting) has passed makes it **good**; otherwise **pending**. With no release date, the window starts at the decision time. No-go decisions are judged the same way once the version ships, but labelled informational.

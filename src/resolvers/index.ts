@@ -8,7 +8,7 @@
  * The decision author is taken from the Forge context, never from the client.
  */
 import Resolver from '@forge/resolver';
-import api, { route } from '@forge/api';
+import api, { getAppContext, route } from '@forge/api';
 import { validateConfig, type RuleConfig } from '../domain/config';
 import {
   buildDecision,
@@ -17,6 +17,7 @@ import {
   type Signal,
   type VerdictSnapshot,
 } from '../domain/decision';
+import { seedDemoHistory } from '../demo/demoHistory';
 import { calibrate } from '../domain/outcome';
 import { refreshOutcomes } from '../services/outcomes';
 import { forgeStore, jiraGetter, siteBase } from '../storage/forgeStore';
@@ -208,6 +209,30 @@ resolver.define('refreshOutcomes', async ({ payload }) => {
   });
   const updated = await repo.listProjectDecisions(projectKey);
   return { summary, decisions: updated, calibration: calibrate(updated) };
+});
+
+/**
+ * DEMO DATA: write labelled past decisions and a backdated scope freeze for the
+ * GL demo (see src/demo/demoHistory.ts), then compute their outcomes from real
+ * Jira data. Development environment and project admins only.
+ */
+resolver.define('seedDemoHistory', async ({ payload, context }) => {
+  if (getAppContext().environmentType !== 'DEVELOPMENT') {
+    throw new Error('Demo history can only be loaded in the development environment.');
+  }
+  const projectKey = await requirePermission(payload.projectKey, 'ADMINISTER_PROJECTS');
+  const jiraGet = jiraGetter('user');
+  const result = await seedDemoHistory({ repo, jiraGet, projectKey, accountId: context.accountId, now: new Date().toISOString() });
+  const decisions = (await repo.listProjectDecisions(projectKey)).filter((d) => d.seeded);
+  const summary = await refreshOutcomes({
+    repo,
+    jiraGet,
+    decisions,
+    settingsFor: (key) => repo.getSettings(key),
+    now: new Date().toISOString(),
+    siteBase: await siteBase('user'),
+  });
+  return { ...result, outcomesUpdated: summary.decisionsUpdated, outcomeErrors: summary.errors };
 });
 
 export const handler = resolver.getDefinitions();

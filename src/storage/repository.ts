@@ -24,6 +24,8 @@ export interface KeyValueStore {
 /** Baseline plus who froze it (shown in the UI). */
 export interface StoredBaseline extends Baseline {
   frozenBy: string;
+  /** True when written by the development-only demo seeding step. */
+  seeded?: boolean;
 }
 
 const KEY_PART = /^[A-Za-z0-9_-]{1,64}$/;

@@ -19,17 +19,31 @@ export const PROJECTS = [
 ];
 
 export const VERSIONS = [
+  { name: '2.0.0', released: true, releaseDate: '2026-10-15', description: 'Historical release (seeded)' },
+  { name: '2.1.0', released: true, releaseDate: '2026-11-01', description: 'Historical release (seeded)' },
   { name: '2.2.0', released: true, releaseDate: '2026-11-20', description: 'Historical release (seeded)' },
   { name: '2.3.0', released: false, description: 'Clean release: expected Green' },
   { name: '2.4.0', released: false, description: 'Messy release: expected Red' },
 ];
 
 /** status: 'todo' | 'inprogress' | 'done' (mapped to a transition with that status category). */
+/** Late additions to 2.4.0: left out of the seeded scope freeze so G7 (scope creep) fires. */
+export const LATE_ADDITIONS = ["240-10", "240-11", "240-12"];
+
 export const ISSUES = [
   // ---- PAY: another team's work that blocks GL ----
   { id: 'pay-1', project: 'PAY', type: 'Story', status: 'inprogress', summary: 'Expose refund status API for checkout' },
   { id: 'pay-2', project: 'PAY', type: 'Task', status: 'done', summary: 'Rotate payment gateway credentials' },
   { id: 'pay-3', project: 'PAY', type: 'Story', status: 'todo', summary: 'Support partial captures' },
+
+  // ---- 2.0.0 and 2.1.0: older releases for the History view. Jira only, no new PRs:
+  // any new merge to main would deploy GL-21's [no-deploy] commits and remove the G3 demo.
+  { id: '200-1', project: 'GL', version: '2.0.0', type: 'Story', status: 'done', summary: 'Checkout redesign: new step indicator' },
+  { id: '200-2', project: 'GL', version: '2.0.0', type: 'Task', status: 'done', summary: 'Move checkout to the new design system' },
+  { id: '200-3', project: 'GL', version: '2.0.0', type: 'Bug', status: 'done', summary: 'Back button resets the cart' },
+  { id: '210-1', project: 'GL', version: '2.1.0', type: 'Story', status: 'done', summary: 'PayPal express checkout' },
+  { id: '210-2', project: 'GL', version: '2.1.0', type: 'Story', status: 'done', summary: 'Order confirmation email redesign' },
+  { id: '210-3', project: 'GL', version: '2.1.0', type: 'Task', status: 'done', summary: 'Cache shipping rates for 10 minutes' },
 
   // ---- 2.2.0: shipped; later bugs make the "Go" decision look bad ----
   { id: '220-1', project: 'GL', version: '2.2.0', type: 'Story', status: 'done', code: 'merged', summary: 'Guest checkout: remember shipping address' },

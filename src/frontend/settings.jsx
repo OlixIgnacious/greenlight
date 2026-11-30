@@ -12,6 +12,7 @@ import ForgeReconciler, {
   Button,
   ButtonGroup,
   HelperMessage,
+  Inline,
   Label,
   SectionMessage,
   Spinner,
@@ -74,9 +75,30 @@ const App = () => {
       setProjectKey(key);
       const result = await invoke('getSettings', { projectKey: key });
       setForm(toForm(result.config));
-      setState({ status: 'ready', canEdit: result.canEdit });
+      setState({ status: 'ready', canEdit: result.canEdit, isDev: ctx.environmentType === 'DEVELOPMENT' });
     })().catch((e) => setState({ status: 'error', message: String(e?.message || e) }));
   }, []);
+
+  // DEMO DATA (development environment only): see src/demo/demoHistory.ts.
+  const seedDemo = async () => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const r = await invoke('seedDemoHistory', { projectKey });
+      const parts = [
+        r.decisionsWritten.length ? `Wrote seeded decisions for ${r.decisionsWritten.join(', ')}.` : 'No new decisions written.',
+        r.skipped.length ? `Already seeded: ${r.skipped.join(', ')}.` : '',
+        `2.4.0 scope: ${r.baseline}.`,
+        `Outcomes updated: ${r.outcomesUpdated}.`,
+        r.missingVersions.length ? `Missing versions (run scripts/seed-jira.mjs): ${r.missingVersions.join(', ')}.` : '',
+      ];
+      setNotice({ ok: r.missingVersions.length === 0, text: parts.filter(Boolean).join(' ') });
+    } catch (e) {
+      setNotice({ ok: false, text: String(e?.message || e) });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const save = async () => {
     setBusy(true);
@@ -145,6 +167,22 @@ const App = () => {
           </Stack>
         </Box>
       ))}
+      {state.canEdit && state.isDev && (
+        <SectionMessage appearance="discovery" title="Demo data (development environment only)">
+          <Stack space="space.100">
+            <Text>
+              Loads labelled past ship decisions for releases 2.0.0, 2.1.0 and 2.2.0 and a backdated scope freeze for 2.4.0, for the demo.
+              Outcomes are then computed from real Jira data. Needs the demo projects from scripts/seed-jira.mjs. Not available in production
+              installs.
+            </Text>
+            <Inline>
+              <Button onClick={seedDemo} isDisabled={busy}>
+                Load demo history
+              </Button>
+            </Inline>
+          </Stack>
+        </SectionMessage>
+      )}
       {state.canEdit && (
         <ButtonGroup>
           <Button appearance="primary" onClick={save} isDisabled={busy}>

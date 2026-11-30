@@ -35,6 +35,8 @@ Seeded, not hardcoded: the app code is generic.
 cp .env.example .env              # fill in your site, email and Atlassian API token
 node scripts/seed-jira.mjs        # projects GL + PAY, versions 2.2.0/2.3.0/2.4.0, ~29 issues
 node scripts/seed-github.mjs      # branches, PRs and production deployments in the demo repo
+# Then, in the development install: GL space settings > Apps > Greenlight > "Load demo history"
+# (labelled past decisions for 2.0.0-2.2.0 and a scope freeze for 2.4.0; development only).
 ```
 
-Expected: 2.3.0 is Green; 2.4.0 is Red (done items without code, merged code not deployed, an open PR on a done item, a blocker from the PAY team).
+Expected: 2.3.0 is Green; 2.4.0 is Red (merged code not deployed, a blocker from the PAY team, scope creep after the freeze, done items without code, an open PR on a done item). History shows Go on Green and Amber turning out well and the Go-on-Red override on 2.2.0 turning out bad (bugs GL-7, GL-8).

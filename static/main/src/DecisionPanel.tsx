@@ -66,6 +66,7 @@ export function ScopeBar(props: {
           <span>
             frozen {shortTime(baseline.frozenAt)} by <UserName accountId={baseline.frozenBy} /> with{' '}
             {count(baseline.workItemKeys.length, 'item')}. Changes since then show up as G7.
+            {baseline.seeded && <span className="pill pill--seeded">Seeded demo data</span>}
           </span>
         ) : (
           <span className="muted">not frozen. Freeze it when the release scope is agreed, to catch scope creep (G7).</span>
@@ -203,7 +204,8 @@ export function DecisionPanel(props: {
               <li key={d.id}>
                 <span className={`pill pill--${d.decision}`}>{DECISION_LABELS[d.decision]}</span> on{' '}
                 {VERDICT_TEXT[d.verdictAtTime.level].label}
-                {d.contradictedVerdict && <span className="pill pill--warning">Against verdict</span>} by{' '}
+                {d.contradictedVerdict && <span className="pill pill--warning">Against verdict</span>}
+                {d.seeded && <span className="pill pill--seeded">Seeded demo data</span>} by{' '}
                 <UserName accountId={d.decidedBy} />, {shortTime(d.decidedAt)}
                 {d.reason && <div className="muted">“{d.reason}”</div>}
               </li>

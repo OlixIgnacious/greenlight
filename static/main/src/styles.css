@@ -163,3 +163,4 @@ textarea { width: 100%; resize: vertical; }
 .pill--outcome-bad, .pill--verdict-red { background: var(--gl-danger-bg); color: var(--gl-danger); }
 .pill--outcome-pending { background: var(--gl-neutral-bg); color: var(--gl-subtle); }
 .pill--verdict-amber { background: var(--gl-warn-bg); color: var(--gl-warn); }
+.pill--seeded { background: var(--ds-background-discovery, #f3f0ff); color: var(--ds-text-discovery, #5e4db2); margin-left: 6px; }
