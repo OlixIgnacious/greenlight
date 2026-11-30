@@ -4,18 +4,30 @@ modules:
       resource: main
       resolver:
         function: resolver
+      title: Greenlight
+  jira:projectSettingsPage:
+    - key: greenlight-settings
+      resource: settings
+      resolver:
+        function: resolver
       render: native
       title: Greenlight
   function:
     - key: resolver
       handler: index.handler
 resources:
+  # Custom UI (React + Vite), built into static/main/build by `npm run build`.
   - key: main
-    path: src/frontend/index.jsx
+    path: static/main/build
+  - key: settings
+    path: src/frontend/settings.jsx
 permissions:
   scopes:
-    # Jira: versions, issues, links and changelog (read as the viewing user).
+    # Jira: versions, issues, links, users and permission checks (as the viewing user).
     - read:jira-work
+    - read:jira-user
+    # App storage: decisions, scope baselines and settings (ids and keys only).
+    - storage:app
     # Teamwork Graph: one scope per object type the queries touch.
     # A missing scope returns empty data rather than an error.
     - read:graph:issue:jira

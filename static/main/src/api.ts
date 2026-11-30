@@ -1,0 +1,62 @@
+/**
+ * Bridge-backed calls for the Custom UI. Jira and Teamwork Graph requests run
+ * as the viewing user; `invoke` calls the app's own resolvers (storage).
+ */
+import { invoke, requestJira, requestTeamworkGraph } from '@forge/bridge';
+import type { RuleConfig } from '../../../src/domain/config';
+import type { Decision, DecisionKind, VerdictSnapshot } from '../../../src/domain/decision';
+import type { ProviderClient } from '../../../src/providers/client';
+import type { StoredBaseline } from '../../../src/storage/repository';
+
+export const client: ProviderClient = {
+  async jiraGet(path) {
+    const response = await requestJira(path, { headers: { Accept: 'application/json' } });
+    if (!response.ok) throw new Error(`Jira request failed (${response.status}) for ${path.split('?')[0]}`);
+    return response.json();
+  },
+  async graph(query, variables) {
+    return (await requestTeamworkGraph(query, variables)) as Awaited<ReturnType<ProviderClient['graph']>>;
+  },
+};
+
+export interface ReleaseState {
+  settings: RuleConfig;
+  baseline: StoredBaseline | null;
+  decisions: Decision[];
+}
+
+/** `invoke` typed as returning exactly what our resolver returns. */
+async function call<T>(name: string, payload: Record<string, unknown>): Promise<T> {
+  return (await invoke(name, payload)) as T;
+}
+
+export const getReleaseState = (projectKey: string, releaseId: string) =>
+  call<ReleaseState>('getReleaseState', { projectKey, releaseId });
+
+export const recordDecision = (payload: {
+  projectKey: string;
+  releaseId: string;
+  releaseName: string;
+  decision: DecisionKind;
+  reason: string;
+  verdictAtTime: VerdictSnapshot;
+  gapIdsAtTime: string[];
+}) => call<{ ok: boolean; problems?: string[]; decision?: Decision }>('recordDecision', payload);
+
+export const freezeScope = (projectKey: string, releaseId: string, workItemKeys: string[]) =>
+  call<StoredBaseline>('freezeScope', { projectKey, releaseId, workItemKeys });
+
+/** Display names for account ids, cached for the session. */
+const names = new Map<string, Promise<string>>();
+export function userName(accountId: string): Promise<string> {
+  if (!names.has(accountId)) {
+    names.set(
+      accountId,
+      client
+        .jiraGet(`/rest/api/3/user?accountId=${encodeURIComponent(accountId)}`)
+        .then((u) => (u as { displayName?: string }).displayName ?? 'Unknown user')
+        .catch(() => 'Unknown user'),
+    );
+  }
+  return names.get(accountId)!;
+}

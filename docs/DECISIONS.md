@@ -2,6 +2,17 @@
 
 Resolved [VERIFY] items and design choices (requirements §17.6). Newest first.
 
+## 2026-12-01 (later): Custom UI, graph, decisions, scope freeze, settings
+
+- **Project page moved to Custom UI** (React + Vite in `static/main`, built to `static/main/build`). It reuses `src/domain` and `src/providers` unchanged. Styling uses Atlassian design tokens via `view.theme.enable()`, and there are **no inline styles** (SVG positions are attributes, everything else is a CSS class), so no `unsafe-inline` permission is needed. UI Kit stays for the settings page.
+- **Evidence graph: deterministic column layout, no graph library.** Columns: other teams' blockers → work items → PRs → deployments. Rows put the worst-gap items first; other columns follow their first connected item. Deployments connect to the merged PRs they shipped, using the same check as G3. Problem nodes get a colored ring and a rule-id badge, so color is never the only signal. Nodes are focusable buttons; a List view is the accessible alternative. The model (`graphModel.ts`) is unit tested.
+- **Decisions are append-only in KVS**; the newest is "current". The author comes from the resolver context (`context.accountId`), never from the client. The verdict snapshot comes from the client's evaluation and is shape-checked server-side; recomputing it on the server would need a second full evidence collection.
+- **Reason rules:** Go with risk and No-go always need a reason; Go needs one only on a Red verdict. "Against verdict" = Go on Red or No-go on Green.
+- **Permissions:** every resolver checks the caller's Jira permission on the project (`mypermissions`, as the user): BROWSE_PROJECTS to read or record, and ADMINISTER_PROJECTS **or global ADMINISTER** to change settings. Jira admins are not project admins by default on company-managed projects; found while testing.
+- **No sticky decision bar.** Jira sizes the Custom UI iframe to its content, so `position: sticky` cannot keep the bar on screen. The decision panel sits right after the gap list instead.
+- **Re-freeze needs a second click** (inline confirmation) instead of `window.confirm`, which is unreliable inside the sandboxed iframe.
+- **Settings page uses plain controlled fields:** UI Kit's `useForm` has no `reset`/`setValue`, so saved values could not be loaded into it.
+
 ## 2026-12-01: providers and readiness page
 
 - **Evidence is collected in the frontend** (`@forge/bridge` `requestJira` + `requestTeamworkGraph`, as the viewing user) through an injected `ProviderClient`, so providers are unit-tested with recorded response shapes and no Forge runtime. No 25 s resolver limit applies.

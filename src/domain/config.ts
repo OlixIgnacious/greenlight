@@ -30,22 +30,22 @@ export const DEFAULT_CONFIG: RuleConfig = {
 export function validateConfig(config: RuleConfig): string[] {
   const problems: string[] = [];
   if (!Number.isInteger(config.staleDays) || config.staleDays < 1 || config.staleDays > 365) {
-    problems.push('staleDays must be a whole number from 1 to 365.');
+    problems.push('Stale after (days) must be a whole number from 1 to 365.');
   }
   if (!Number.isInteger(config.warningThreshold) || config.warningThreshold < 1 || config.warningThreshold > 100) {
-    problems.push('warningThreshold must be a whole number from 1 to 100.');
+    problems.push('Warnings before Amber must be a whole number from 1 to 100.');
   }
   if (!config.requirementLabel.trim()) {
-    problems.push('requirementLabel must not be empty.');
+    problems.push('Requirement page label must not be empty.');
   }
   if (config.productionEnvNames.length === 0 || config.productionEnvNames.some((n) => !n.trim())) {
-    problems.push('productionEnvNames must list at least one non-empty name.');
+    problems.push('Production environment names must list at least one name.');
   }
   if (config.codeItemTypes.length === 0 || config.codeItemTypes.some((t) => !t.trim())) {
-    problems.push('codeItemTypes must list at least one non-empty issue type.');
+    problems.push('Issue types that need code must list at least one type.');
   }
   if (!(config.scopeCreepBlockerRatio > 0 && config.scopeCreepBlockerRatio <= 1)) {
-    problems.push('scopeCreepBlockerRatio must be greater than 0 and at most 1.');
+    problems.push('Scope creep blocker must be more than 0% and at most 100%.');
   }
   return problems;
 }
