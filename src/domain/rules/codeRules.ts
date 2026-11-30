@@ -70,7 +70,7 @@ export function ruleG3(bundle: EvidenceBundle): Gap[] {
       title: `Merged pull request ${pr.displayId ?? pr.title} is not in production`,
       detail: exact
         ? `${missingCount} of ${pr.commitIds.length} commits in this merged pull request are not in any successful production deployment. It is linked to ${keys.join(', ')}.`
-        : `No successful production deployment for ${keys.join(', ')} happened after this pull request was last updated. (Approximate: commit data is unavailable.)`,
+        : `This pull request is merged, but no successful production deployment for ${keys.join(', ')} has finished since it was last updated.`,
       workItemKeys: keys,
       evidence: [prRef(pr), ...items.map(itemRef)],
       approximate: !exact,

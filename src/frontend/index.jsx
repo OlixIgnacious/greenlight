@@ -105,7 +105,7 @@ const GapGroup = ({ group, initiallyOpen }) => {
                 <Text>
                   <Strong>{gap.title}</Strong>
                 </Text>
-                {gap.approximate && <Lozenge>APPROXIMATE</Lozenge>}
+                {gap.approximate && <Lozenge>CHECKED BY TIME</Lozenge>}
               </Inline>
               <Text>{gap.detail}</Text>
               <EvidenceLinks evidence={gap.evidence} />
