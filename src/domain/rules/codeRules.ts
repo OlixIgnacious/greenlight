@@ -57,32 +57,11 @@ export function ruleG2b(bundle: EvidenceBundle, config: RuleConfig, now: string)
  * lastUpdatedAt is the closest available timestamp; gaps are marked approximate.
  */
 export function ruleG3(bundle: EvidenceBundle): Gap[] {
-  const releaseKeys = new Set(bundle.workItems.map((i) => i.key));
   const itemsByKey = new Map(bundle.workItems.map((i) => [i.key, i]));
-  const prodOk = bundle.deployments.filter((d) => d.environment === 'production' && d.state === 'success');
-  const shippedCommits = new Set(prodOk.flatMap((d) => d.commitIds));
-
   const gaps: Gap[] = [];
-  for (const pr of bundle.pullRequests) {
-    if (pr.state !== 'merged') continue;
-    const keys = pr.workItemKeys.filter((k) => releaseKeys.has(k));
-    if (keys.length === 0) continue;
-
-    const exact = bundle.capabilities.commits && pr.commitIds.length > 0;
-    let notDeployed: boolean;
-    let missingCount = 0;
-    if (exact) {
-      const missing = pr.commitIds.filter((c) => !shippedCommits.has(c));
-      missingCount = missing.length;
-      notDeployed = missing.length > 0;
-    } else {
-      notDeployed = !prodOk.some(
-        (d) =>
-          Date.parse(d.deployedAt) >= Date.parse(pr.lastUpdatedAt) && d.workItemKeys.some((k) => keys.includes(k)),
-      );
-    }
-    if (!notDeployed) continue;
-
+  for (const status of mergedPrStatuses(bundle)) {
+    if (status.deployed) continue;
+    const { pr, keys, exact, missingCount } = status;
     const items = keys.map((k) => itemsByKey.get(k)).filter((i) => i !== undefined);
     gaps.push({
       id: `G3:${pr.id}`,
@@ -123,17 +102,44 @@ export function ruleG4(bundle: EvidenceBundle): Gap[] {
   return gaps;
 }
 
-/** Merged PRs and whether all their code reached production (shared with metrics). */
-export function mergedPrDeployment(
-  prs: PullRequest[],
-  deployments: Deployment[],
-): { merged: number; fullyDeployed: number } {
-  const shipped = new Set(
-    deployments
-      .filter((d) => d.environment === 'production' && d.state === 'success')
-      .flatMap((d) => d.commitIds),
-  );
-  const merged = prs.filter((pr) => pr.state === 'merged' && pr.commitIds.length > 0);
-  const fullyDeployed = merged.filter((pr) => pr.commitIds.every((c) => shipped.has(c))).length;
-  return { merged: merged.length, fullyDeployed };
+export interface MergedPrStatus {
+  pr: PullRequest;
+  /** Release work item keys the PR is linked to. */
+  keys: string[];
+  deployed: boolean;
+  /** True when decided by commits; false for the issue-level (time-based) check. */
+  exact: boolean;
+  /** Commits not in any successful production deployment (exact mode only). */
+  missingCount: number;
+}
+
+/**
+ * For every merged PR linked to a release item, whether its code reached
+ * production. Shared by G3 and the mergedToDeployedCoverage metric so they
+ * always agree.
+ */
+export function mergedPrStatuses(bundle: EvidenceBundle): MergedPrStatus[] {
+  const releaseKeys = new Set(bundle.workItems.map((i) => i.key));
+  const prodOk: Deployment[] = bundle.deployments.filter((d) => d.environment === 'production' && d.state === 'success');
+  const shippedCommits = new Set(prodOk.flatMap((d) => d.commitIds));
+
+  const statuses: MergedPrStatus[] = [];
+  for (const pr of bundle.pullRequests) {
+    if (pr.state !== 'merged') continue;
+    const keys = pr.workItemKeys.filter((k) => releaseKeys.has(k));
+    if (keys.length === 0) continue;
+
+    const exact = bundle.capabilities.commits && pr.commitIds.length > 0;
+    if (exact) {
+      const missingCount = pr.commitIds.filter((c) => !shippedCommits.has(c)).length;
+      statuses.push({ pr, keys, deployed: missingCount === 0, exact, missingCount });
+    } else {
+      const deployed = prodOk.some(
+        (d) =>
+          Date.parse(d.deployedAt) >= Date.parse(pr.lastUpdatedAt) && d.workItemKeys.some((k) => keys.includes(k)),
+      );
+      statuses.push({ pr, keys, deployed, exact, missingCount: 0 });
+    }
+  }
+  return statuses;
 }

@@ -2,6 +2,16 @@
 
 Resolved [VERIFY] items and design choices (requirements §17.6). Newest first.
 
+## 2026-12-01: providers and readiness page
+
+- **Evidence is collected in the frontend** (`@forge/bridge` `requestJira` + `requestTeamworkGraph`, as the viewing user) through an injected `ProviderClient`, so providers are unit-tested with recorded response shapes and no Forge runtime. No 25 s resolver limit applies.
+- **Jira-only detection.** If the graph call succeeds but returns no PRs and no deployments for any item in a release that has items, Greenlight treats code data as unavailable (code rules skipped, metrics n/a, banner explains how to connect a code tool) instead of flagging every done item under G2. Trade-off: a release whose team genuinely links no code at all also gets this banner, which is the right prompt anyway.
+- **Graph batching.** Issue ARIs are sent in chunks of 25 (one result row per issue), at most 4 chunks in flight.
+- **G3 and the merged-to-deployed metric share one function** (`mergedPrStatuses`), so the metric can never disagree with the gaps.
+- **Deployment time** = the graph's `lastUpdatedAt` (when the run finished), falling back to `createdAt`.
+- **Readiness page in UI Kit for now.** Faster to build and native-looking. The evidence graph (FR-4) needs Custom UI; decide at the 7–10 Dec milestone whether the whole page moves to Custom UI or the graph gets its own Custom UI view.
+- **Demo data** (`scripts/`): `seed-jira.mjs` (user runs it; needs their API token in `.env`) creates GL/PAY, versions and ~29 issues; `seed-github.mjs` (gh CLI) creates branches/PRs in the demo repo. The repo's Deploy workflow skips `[no-deploy]` merges to produce G3 data; those merges run last so later deployments don't ship them.
+
 ## 2026-11-30 (later): graph validation in TWG Labs
 
 - **No PR→commit or deployment→commit links in GitHub for Atlassian data.** Both relationships are valid Cypher but return 0 results; PRs, commits, branches and deployments are each linked to the issue instead. So **G3 runs in issue-level mode**: a merged PR is "not deployed" when no successful production deployment linked to the same issue happened after the PR's last update. Providers set `capabilities.commits = false`; the code path is the existing "approximate" mode. The exact commit mode stays in the engine for providers that do send commit links (e.g. a future connector).

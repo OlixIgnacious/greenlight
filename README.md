@@ -26,3 +26,15 @@ forge deploy --non-interactive -e development
 ```
 
 Teamwork Graph queries must be registered once per app; see `docs/GRAPH_QUERIES.md`.
+
+## Demo data
+
+Seeded, not hardcoded: the app code is generic.
+
+```bash
+cp .env.example .env              # fill in your site, email and Atlassian API token
+node scripts/seed-jira.mjs        # projects GL + PAY, versions 2.2.0/2.3.0/2.4.0, ~29 issues
+node scripts/seed-github.mjs      # branches, PRs and production deployments in the demo repo
+```
+
+Expected: 2.3.0 is Green; 2.4.0 is Red (done items without code, merged code not deployed, an open PR on a done item, a blocker from the PAY team).

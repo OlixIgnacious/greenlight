@@ -103,6 +103,21 @@ describe('evaluate', () => {
     expect(m.requirementToItemCoverage).toBe(0.5);
   });
 
+  it('computes merged-to-deployed coverage at issue level when commit data is missing (same logic as G3)', () => {
+    const b = bundle({
+      capabilities: { pullRequests: true, deployments: true, commits: false, requirementDocs: false },
+      workItems: [item('GL-1'), item('GL-2')],
+      pullRequests: [
+        pr('1', { workItemKeys: ['GL-1'], lastUpdatedAt: daysAgo(5) }),
+        pr('2', { workItemKeys: ['GL-2'], lastUpdatedAt: daysAgo(5) }),
+      ],
+      deployments: [deployment('d1', { workItemKeys: ['GL-1'], deployedAt: daysAgo(4) })],
+    });
+    const result = evaluate(b, cfg, NOW);
+    expect(result.verdict.metrics.mergedToDeployedCoverage).toBe(0.5);
+    expect(result.gaps.filter((g) => g.ruleId === 'G3').map((g) => g.id)).toEqual(['G3:2']);
+  });
+
   it('demo scenario 2.4.0 is red with the expected rules', () => {
     const b = bundle({
       baseline: baseline(['GL-1', 'GL-2', 'GL-3', 'GL-4']),

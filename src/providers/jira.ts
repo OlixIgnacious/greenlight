@@ -1,0 +1,155 @@
+/**
+ * Jira REST provider: releases (fix versions), work items and issue links.
+ * Jira is the backbone source; the Teamwork Graph has no query by fix version.
+ */
+import type { Link, Release, StatusCategory, WorkItem } from '../domain/types';
+import type { ProviderClient } from './client';
+
+/** Shape of the Jira fields we request (only what we read). */
+interface JiraIssue {
+  id: string;
+  key: string;
+  self?: string;
+  fields: {
+    summary?: string;
+    issuetype?: { name?: string };
+    status?: { name?: string; statusCategory?: { key?: string } };
+    assignee?: { accountId?: string } | null;
+    project?: { key?: string };
+    created?: string;
+    updated?: string;
+    statuscategorychangedate?: string;
+    issuelinks?: JiraIssueLink[];
+  };
+}
+
+interface JiraIssueLink {
+  type?: { name?: string; inward?: string; outward?: string };
+  inwardIssue?: JiraLinkedIssue;
+  outwardIssue?: JiraLinkedIssue;
+}
+
+interface JiraLinkedIssue {
+  key: string;
+  self?: string;
+  fields?: { status?: { statusCategory?: { key?: string } } };
+}
+
+interface JiraVersion {
+  id: string;
+  name: string;
+  released?: boolean;
+  archived?: boolean;
+  releaseDate?: string;
+  projectId?: number;
+}
+
+const ISSUE_FIELDS = [
+  'summary',
+  'issuetype',
+  'status',
+  'assignee',
+  'project',
+  'created',
+  'updated',
+  'statuscategorychangedate',
+  'issuelinks',
+].join(',');
+
+/** Jira's status category keys -> ours. */
+export function mapStatusCategory(key: string | undefined): StatusCategory {
+  if (key === 'done') return 'done';
+  if (key === 'indeterminate') return 'inprogress';
+  return 'todo';
+}
+
+/** "https://x.atlassian.net/rest/api/3/issue/10000" -> "https://x.atlassian.net". */
+export function siteBaseFromSelf(self: string | undefined): string | undefined {
+  if (!self) return undefined;
+  const index = self.indexOf('/rest/');
+  return index > 0 ? self.slice(0, index) : undefined;
+}
+
+/**
+ * Turn Jira issue links into our Link type. A "Blocks" link that has an
+ * `inwardIssue` means "this issue is blocked by inwardIssue"; one with an
+ * `outwardIssue` means "this issue blocks outwardIssue".
+ */
+export function mapLinks(links: JiraIssueLink[] | undefined, siteBase: string | undefined): Link[] {
+  const result: Link[] = [];
+  for (const link of links ?? []) {
+    const isBlocks = (link.type?.name ?? '').toLowerCase() === 'blocks';
+    const other = link.inwardIssue ?? link.outwardIssue;
+    if (!other) continue;
+    let type: Link['type'] = 'relates';
+    if (isBlocks) type = link.inwardIssue ? 'isBlockedBy' : 'blocks';
+    result.push({
+      type,
+      otherKey: other.key,
+      otherProjectKey: other.key.split('-')[0] ?? '',
+      otherStatusCategory: mapStatusCategory(other.fields?.status?.statusCategory?.key),
+      otherUrl: siteBase ? `${siteBase}/browse/${other.key}` : undefined,
+    });
+  }
+  return result;
+}
+
+export function mapIssue(issue: JiraIssue): WorkItem & { issueId: string } {
+  const f = issue.fields;
+  const siteBase = siteBaseFromSelf(issue.self);
+  return {
+    issueId: issue.id,
+    key: issue.key,
+    summary: f.summary ?? '',
+    type: f.issuetype?.name ?? 'Unknown',
+    statusCategory: mapStatusCategory(f.status?.statusCategory?.key),
+    status: f.status?.name ?? '',
+    assigneeId: f.assignee?.accountId,
+    projectKey: f.project?.key ?? issue.key.split('-')[0] ?? '',
+    createdAt: f.created ?? '',
+    updatedAt: f.updated ?? f.created ?? '',
+    statusCategoryChangedAt: f.statuscategorychangedate,
+    url: siteBase ? `${siteBase}/browse/${issue.key}` : undefined,
+    links: mapLinks(f.issuelinks, siteBase),
+  };
+}
+
+/** All non-archived versions of a project, unreleased first, then newest release date. */
+export async function listReleases(client: ProviderClient, projectKey: string): Promise<Release[]> {
+  const versions = (await client.jiraGet(
+    `/rest/api/3/project/${encodeURIComponent(projectKey)}/versions`,
+  )) as JiraVersion[];
+  return versions
+    .filter((v) => !v.archived)
+    .map((v) => ({
+      id: v.id,
+      projectKey,
+      name: v.name,
+      releaseDate: v.releaseDate,
+      released: !!v.released,
+    }))
+    .sort((a, b) => Number(a.released) - Number(b.released) || (b.releaseDate ?? '').localeCompare(a.releaseDate ?? ''));
+}
+
+/**
+ * Every work item whose fix version is the release, paging through Jira's
+ * enhanced search (`nextPageToken`). `maxItems` guards against runaway releases.
+ */
+export async function loadReleaseItems(
+  client: ProviderClient,
+  release: Release,
+  maxItems = 500,
+): Promise<(WorkItem & { issueId: string })[]> {
+  const jql = encodeURIComponent(`fixVersion = ${release.id} ORDER BY key ASC`);
+  const items: (WorkItem & { issueId: string })[] = [];
+  let pageToken: string | undefined;
+  do {
+    const tokenParam = pageToken ? `&nextPageToken=${encodeURIComponent(pageToken)}` : '';
+    const page = (await client.jiraGet(
+      `/rest/api/3/search/jql?jql=${jql}&fields=${ISSUE_FIELDS}&maxResults=100${tokenParam}`,
+    )) as { issues?: JiraIssue[]; nextPageToken?: string; isLast?: boolean };
+    for (const issue of page.issues ?? []) items.push(mapIssue(issue));
+    pageToken = page.isLast === false || page.nextPageToken ? page.nextPageToken : undefined;
+  } while (pageToken && items.length < maxItems);
+  return items;
+}

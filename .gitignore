@@ -55,3 +55,4 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+scripts/.seed-state.json

@@ -8,7 +8,7 @@
  */
 import type { RuleConfig } from './config';
 import type { EvidenceBundle, Evaluation, Gap, Metrics, RuleId, Severity, Verdict } from './types';
-import { mergedPrDeployment, ruleG2, ruleG2b, ruleG3, ruleG4 } from './rules/codeRules';
+import { mergedPrStatuses, ruleG2, ruleG2b, ruleG3, ruleG4 } from './rules/codeRules';
 import { isCodeItem, plural, prsByItem } from './rules/helpers';
 import { ruleG1, ruleG5, ruleG6, ruleG7 } from './rules/workRules';
 
@@ -75,14 +75,14 @@ export function computeMetrics(bundle: EvidenceBundle, config: RuleConfig): Metr
   const doneWithPr = doneCode.filter((i) => (byItem.get(i.key) ?? []).length > 0).length;
 
   const releaseKeys = new Set(bundle.workItems.map((i) => i.key));
-  const releasePrs = bundle.pullRequests.filter((pr) => pr.workItemKeys.some((k) => releaseKeys.has(k)));
-  const { merged, fullyDeployed } = mergedPrDeployment(releasePrs, bundle.deployments);
+  const merged = mergedPrStatuses(bundle);
+  const deployed = merged.filter((s) => s.deployed).length;
 
   const docsLinked = bundle.requirementDocs.filter((d) => d.linkedWorkItemKeys.some((k) => releaseKeys.has(k))).length;
 
   return {
     itemToCodeCoverage: ratio(doneWithPr, doneCode.length, caps.pullRequests),
-    mergedToDeployedCoverage: ratio(fullyDeployed, merged, caps.pullRequests && caps.deployments && caps.commits),
+    mergedToDeployedCoverage: ratio(deployed, merged.length, caps.pullRequests && caps.deployments),
     requirementToItemCoverage: ratio(docsLinked, bundle.requirementDocs.length, caps.requirementDocs),
   };
 }
