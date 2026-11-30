@@ -15,6 +15,37 @@ RETURN issue, collect(DISTINCT pr) AS pullRequests, collect(DISTINCT d) AS deplo
 
 Validated in TWG Labs on `ashwinisharma0807` with `["<KAN-1 ARI>"]`: returned KAN-1 with 1 pull request (#1) and 1 production deployment.
 
+**Registered 30 Nov.** Query key `5b930c4e-7db8-4908-89ba-230936098790` (stored in `src/graphQueries.js`).
+
+**Runs from the app (30 Nov):** the project page called it via `requestTeamworkGraph` as the viewing user, sent all project issues in one call, and got KAN-1 + PR #1 + its production deployment back in 0.6–1.2 s.
+
+### How to call and parse it
+
+```graphql
+query greenlight_releaseDevArtifacts($queryKey: String!, $queryParams: CypherRequestParams, $first: Int) {
+  customQuery(queryKey: $queryKey, queryParams: $queryParams, first: $first) {
+    edges { node { columns { key value {
+      __typename
+      ... on CypherQueryResultNode { id data { __typename ... on JiraWorkItem { key } } }
+      ... on CypherQueryResultListNode { nodes { __typename ... on CypherQueryResultNode { id data {
+        __typename
+        ... on ExternalPullRequest { displayId title status url lastUpdatedAt }
+        ... on ExternalDeployment { displayName state url lastUpdatedAt createdAt environment { displayName type } }
+      } } } }
+    } } } }
+    pageInfo { hasNextPage endCursor }
+  }
+}
+```
+
+Variables: `{ queryKey, queryParams: { issueAris: [...] }, first: 25 }`.
+
+- One edge per issue; columns `issue`, `pullRequests`, `deployments` (named by the Cypher `RETURN`).
+- `collect(...)` columns are `CypherQueryResultListNode { nodes: [CypherQueryResultNode] }`.
+- Values seen: PR `status` `MERGED` (spike also saw `OPEN`); deployment `state` `SUCCESSFUL`; `environment` is an object `{ displayName: "production", type: "PRODUCTION" }` (`type` is the enum `ExternalEnvironmentType`). Map `type === 'PRODUCTION'` (or a `displayName` in `productionEnvNames`) to `production`.
+- Object-typed fields need a subselection (`provider`, `environment`). Introspection works one `__type` per request; two in one request fail with `GoodFaithIntrospectionExceeded`.
+- Page size max 25 issues per page: paginate with `after: endCursor` for bigger releases.
+
 ## What we learned while validating (TWG Labs, 30 Nov)
 
 | Query shape | Result |
