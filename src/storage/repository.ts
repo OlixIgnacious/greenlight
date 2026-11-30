@@ -57,6 +57,12 @@ export class Repository {
     return rows.map((r) => r.value).sort((a, b) => b.decidedAt.localeCompare(a.decidedAt));
   }
 
+  /** Every decision on the site (scheduled outcome job). */
+  async listAllDecisions(): Promise<Decision[]> {
+    const rows = await this.store.list<Decision>('decision:');
+    return rows.map((r) => r.value);
+  }
+
   async getBaseline(releaseId: string): Promise<StoredBaseline | undefined> {
     assertKeyPart('release id', releaseId);
     return this.store.get<StoredBaseline>(`baseline:${releaseId}`);

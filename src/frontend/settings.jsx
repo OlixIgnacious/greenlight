@@ -29,6 +29,7 @@ const toForm = (c) => ({
   productionEnvNames: c.productionEnvNames.join(', '),
   scopeCreepPercent: String(Math.round(c.scopeCreepBlockerRatio * 100)),
   requirementLabel: c.requirementLabel,
+  outcomeWindowDays: String(c.outcomeWindowDays),
 });
 
 const list = (s) =>
@@ -44,6 +45,7 @@ const fromForm = (f) => ({
   productionEnvNames: list(f.productionEnvNames),
   scopeCreepBlockerRatio: Number(f.scopeCreepPercent) / 100,
   requirementLabel: String(f.requirementLabel).trim(),
+  outcomeWindowDays: Number(f.outcomeWindowDays),
 });
 
 const FIELDS = [
@@ -52,6 +54,7 @@ const FIELDS = [
   { name: 'codeItemTypes', label: 'Issue types that need code', help: 'Comma-separated. Done items of these types without a pull request are flagged (G2).' },
   { name: 'productionEnvNames', label: 'Production environment names', help: 'Comma-separated. Deployments to these environments count as production (G3).' },
   { name: 'scopeCreepPercent', label: 'Scope creep blocker (%)', help: 'Adding more than this share of the frozen scope makes G7 a blocker instead of a warning.' },
+  { name: 'outcomeWindowDays', label: 'Outcome window (days)', help: 'After a release ships, a ship decision counts as good if no new bugs, incidents or failed deployments appear for this many days.' },
   { name: 'requirementLabel', label: 'Requirement page label', help: 'Confluence label that marks requirement pages (G1, when enabled).' },
 ];
 

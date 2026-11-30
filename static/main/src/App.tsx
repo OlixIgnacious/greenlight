@@ -18,14 +18,18 @@ import type { EvidenceBundle, Release } from '../../../src/domain/types';
 import { collectEvidence } from '../../../src/providers/collect';
 import { listReleases } from '../../../src/providers/jira';
 import type { StoredBaseline } from '../../../src/storage/repository';
-import { client, getReleaseState, type ReleaseState } from './api';
+import { graphSignals } from '../../../src/services/signals';
+import { client, getReleaseState, refreshOutcomes, type ReleaseState } from './api';
 import { DecisionPanel, ScopeBar } from './DecisionPanel';
 import { EvidenceGraph } from './EvidenceGraph';
 import { shortTime } from './format';
+import { History } from './History';
 import { GapList, Metrics, SourceLine, VerdictBanner } from './Readiness';
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const evidenceCache = new Map<string, { bundle: EvidenceBundle; at: number }>();
+/** Releases whose outcomes this browser already re-checked this session. */
+const outcomeChecked = new Set<string>();
 
 type Load =
   | { status: 'loading' }
@@ -41,6 +45,7 @@ export function App() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  const [tab, setTab] = useState<'readiness' | 'history'>('readiness');
 
   useEffect(() => {
     (async () => {
@@ -97,6 +102,20 @@ export function App() {
     return evaluate(bundle, load.state.settings, new Date().toISOString());
   }, [load]);
 
+  // Outcome signals from the graph (failed/rolled-back production deployments) can only be read as a
+  // user, so when someone views a released version that has decisions, pass what this browser saw.
+  useEffect(() => {
+    if (load.status !== 'ready' || !ctx || !release?.released || load.state.decisions.length === 0) return;
+    if (outcomeChecked.has(release.id)) return;
+    outcomeChecked.add(release.id);
+    refreshOutcomes(ctx.projectKey, release.id, graphSignals(load.bundle))
+      .then((result) => {
+        const decisions = result.decisions.filter((d) => d.releaseId === release.id);
+        setLoad((l) => (l.status === 'ready' ? { ...l, state: { ...l.state, decisions } } : l));
+      })
+      .catch(() => outcomeChecked.delete(release.id));
+  }, [load, ctx, release]);
+
   const setBaseline = (baseline: StoredBaseline) =>
     setLoad((l) => (l.status === 'ready' ? { ...l, state: { ...l.state, baseline } } : l));
   const addDecision = (decision: Decision) =>
@@ -115,8 +134,8 @@ export function App() {
     );
   }
 
-  return (
-    <div className="page">
+  const readiness = (
+    <>
       <header className="row spread header">
         <p className="muted">Is this release safe to ship? Checked on live Jira and Teamwork Graph data.</p>
         <div className="row">
@@ -182,6 +201,19 @@ export function App() {
           </div>
         </>
       )}
+    </>
+  );
+
+  return (
+    <div className="page">
+      <nav className="tabs" role="tablist" aria-label="Greenlight views">
+        {(['readiness', 'history'] as const).map((t) => (
+          <button key={t} role="tab" aria-selected={tab === t} className={`tab${tab === t ? ' is-active' : ''}`} onClick={() => setTab(t)}>
+            {t === 'readiness' ? 'Readiness' : 'History'}
+          </button>
+        ))}
+      </nav>
+      {tab === 'history' && ctx ? <History projectKey={ctx.projectKey} /> : readiness}
     </div>
   );
 }

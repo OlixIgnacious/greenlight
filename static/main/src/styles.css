@@ -146,3 +146,20 @@ textarea { width: 100%; resize: vertical; }
 @keyframes pulse { 50% { opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) { .skeleton-bar { animation: none; } }
 .source-line { margin: 0; }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--gl-border); }
+.tab { font: inherit; background: none; border: 0; padding: 8px 12px; cursor: pointer; color: var(--gl-subtle); border-bottom: 2px solid transparent; margin-bottom: -2px; }
+.tab.is-active { color: var(--gl-link); border-bottom-color: var(--gl-link); font-weight: 600; }
+.page-section { display: flex; flex-direction: column; gap: 16px; }
+
+/* History */
+.banner--warning { background: var(--gl-warn-bg); color: var(--gl-text); }
+.calib { border-top-width: 4px; }
+.calib--green { border-top-color: var(--gl-ok-border); }
+.calib--amber { border-top-color: var(--gl-warn-border); }
+.calib--red { border-top-color: var(--gl-danger-border); }
+.pill--outcome-good, .pill--verdict-green { background: var(--gl-ok-bg); color: var(--gl-ok); }
+.pill--outcome-bad, .pill--verdict-red { background: var(--gl-danger-bg); color: var(--gl-danger); }
+.pill--outcome-pending { background: var(--gl-neutral-bg); color: var(--gl-subtle); }
+.pill--verdict-amber { background: var(--gl-warn-bg); color: var(--gl-warn); }

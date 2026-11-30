@@ -9,34 +9,18 @@
  */
 import Resolver from '@forge/resolver';
 import api, { route } from '@forge/api';
-import { kvs, WhereConditions } from '@forge/kvs';
 import { validateConfig, type RuleConfig } from '../domain/config';
 import {
   buildDecision,
   validateDecision,
   type DecisionKind,
+  type Signal,
   type VerdictSnapshot,
 } from '../domain/decision';
-import { assertKeyPart, Repository, type KeyValueStore } from '../storage/repository';
-
-/** KeyValueStore backed by Forge KVS. */
-const forgeStore: KeyValueStore = {
-  get: <T>(key: string) => kvs.get<T>(key),
-  set: <T>(key: string, value: T) => kvs.set(key, value),
-  delete: (key: string) => kvs.delete(key),
-  async list<T>(prefix: string) {
-    const rows: { key: string; value: T }[] = [];
-    let cursor: string | undefined;
-    do {
-      let query = kvs.query().where('key', WhereConditions.beginsWith(prefix)).limit(100);
-      if (cursor) query = query.cursor(cursor);
-      const page = await query.getMany<T>();
-      rows.push(...page.results.map((r) => ({ key: r.key, value: r.value })));
-      cursor = page.nextCursor;
-    } while (cursor);
-    return rows;
-  },
-};
+import { calibrate } from '../domain/outcome';
+import { refreshOutcomes } from '../services/outcomes';
+import { forgeStore, jiraGetter, siteBase } from '../storage/forgeStore';
+import { assertKeyPart, Repository } from '../storage/repository';
 
 const repo = new Repository(forgeStore);
 const resolver = new Resolver();
@@ -164,6 +148,7 @@ resolver.define('saveSettings', async ({ payload }) => {
     productionEnvNames: Array.isArray(c?.productionEnvNames) ? c.productionEnvNames.map(String) : [],
     codeItemTypes: Array.isArray(c?.codeItemTypes) ? c.codeItemTypes.map(String) : [],
     scopeCreepBlockerRatio: Number(c?.scopeCreepBlockerRatio),
+    outcomeWindowDays: Number(c?.outcomeWindowDays),
   };
   const problems = validateConfig(config);
   if (problems.length > 0) return { ok: false, problems };
@@ -175,6 +160,54 @@ resolver.define('resetSettings', async ({ payload }) => {
   const projectKey = await requirePermission(payload.projectKey, 'ADMINISTER_PROJECTS');
   await repo.resetSettings(projectKey);
   return { ok: true, config: await repo.getSettings(projectKey) };
+});
+
+/** All decisions in the project with their outcomes, plus the calibration summary (FR-8). */
+resolver.define('getHistory', async ({ payload }) => {
+  const projectKey = await requirePermission(payload.projectKey, 'BROWSE_PROJECTS');
+  const decisions = await repo.listProjectDecisions(projectKey);
+  return { decisions, calibration: calibrate(decisions) };
+});
+
+const SIGNAL_TYPES = new Set<Signal['type']>(['new_bug', 'incident', 'deployment_failed', 'rollback']);
+
+function signalList(value: unknown): Signal[] {
+  if (!Array.isArray(value) || value.length > 200) throw new Error('Invalid signals.');
+  return value.map((v) => {
+    const s = v as Signal;
+    if (!SIGNAL_TYPES.has(s?.type) || typeof s.ref !== 'string' || s.ref.length > 300 || Number.isNaN(Date.parse(s.at))) {
+      throw new Error('Invalid signal.');
+    }
+    const url = typeof s.url === 'string' && /^https:\/\//.test(s.url) ? s.url.slice(0, 500) : undefined;
+    return { type: s.type, ref: s.ref, url, at: new Date(s.at).toISOString() };
+  });
+}
+
+/**
+ * Re-check outcomes for the project's decisions now, as the user (FR-7).
+ * `graphSignals` optionally carries failed/rolled-back production deployments
+ * the user's browser saw for one release (the graph can't be read as the app).
+ */
+resolver.define('refreshOutcomes', async ({ payload }) => {
+  const projectKey = await requirePermission(payload.projectKey, 'BROWSE_PROJECTS');
+  let extraSignals: Record<string, Signal[]> | undefined;
+  if (payload.releaseId !== undefined) {
+    assertKeyPart('release id', payload.releaseId);
+    extraSignals = { [payload.releaseId]: signalList(payload.graphSignals ?? []) };
+  }
+  const all = await repo.listProjectDecisions(projectKey);
+  const decisions = payload.releaseId ? all.filter((d) => d.releaseId === payload.releaseId) : all;
+  const summary = await refreshOutcomes({
+    repo,
+    jiraGet: jiraGetter('user'),
+    decisions,
+    settingsFor: (key) => repo.getSettings(key),
+    now: new Date().toISOString(),
+    siteBase: await siteBase('user'),
+    extraSignals,
+  });
+  const updated = await repo.listProjectDecisions(projectKey);
+  return { summary, decisions: updated, calibration: calibrate(updated) };
 });
 
 export const handler = resolver.getDefinitions();

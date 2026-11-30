@@ -2,6 +2,15 @@
 
 Resolved [VERIFY] items and design choices (requirements §17.6). Newest first.
 
+## 2026-12-01 (night): outcomes, History and calibration, issue panel
+
+- **Outcome rule:** for a released version, any signal after the release date makes the decision **bad** immediately; no signals once `releaseDate + outcomeWindowDays` (default 7, a new setting) has passed makes it **good**; otherwise **pending**. With no release date, the window starts at the decision time. No-go decisions are judged the same way once the version ships, but labelled informational.
+- **Signals:** `new_bug` = Bug with affects version = release, created on/after the release date; `incident` = same for an "Incident" issue type (skipped quietly where that type doesn't exist); `deployment_failed` / `rollback` = failed or rolled-back production deployments of release items. Signals are keyed by `type:ref`, so evaluations are idempotent (verified live: re-check → "0 decisions updated").
+- **Two paths, because the graph is user-only:** a daily `scheduledTrigger` re-checks all decisions with **Jira signals as the app**; when a user views a released version that has decisions, the page passes the failed deployments its browser saw (from the evidence bundle) to the `refreshOutcomes` resolver, which also re-reads Jira as that user. History has a "Check outcomes now" button for the same thing.
+- **Calibration counts each release once, by its latest decision**, so re-deciding a release doesn't inflate the numbers. "Overrides" = Go on a Red verdict.
+- **Issue panel** reuses the same collection and rule engine (UI Kit, as the user). With several fix versions it uses the first unreleased one. Its link opens the Greenlight page on its default release, since a Custom UI page can't be deep-linked to a release yet.
+- Not yet verified live: the daily trigger's first run (it shares the tested `refreshOutcomes` service; check `forge logs` after it has run).
+
 ## 2026-12-01 (later): Custom UI, graph, decisions, scope freeze, settings
 
 - **Project page moved to Custom UI** (React + Vite in `static/main`, built to `static/main/build`). It reuses `src/domain` and `src/providers` unchanged. Styling uses Atlassian design tokens via `view.theme.enable()`, and there are **no inline styles** (SVG positions are attributes, everything else is a CSS class), so no `unsafe-inline` permission is needed. UI Kit stays for the settings page.

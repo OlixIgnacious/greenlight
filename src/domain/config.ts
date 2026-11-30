@@ -15,6 +15,8 @@ export interface RuleConfig {
   codeItemTypes: string[];
   /** G7 becomes a blocker when added items exceed this share of the baseline. */
   scopeCreepBlockerRatio: number;
+  /** Days after the release date with no problems before a ship decision counts as good (FR-7). */
+  outcomeWindowDays: number;
 }
 
 export const DEFAULT_CONFIG: RuleConfig = {
@@ -24,6 +26,7 @@ export const DEFAULT_CONFIG: RuleConfig = {
   productionEnvNames: ['production', 'prod'],
   codeItemTypes: ['Story', 'Task', 'Bug'],
   scopeCreepBlockerRatio: 0.25,
+  outcomeWindowDays: 7,
 };
 
 /** Returns a list of problems; an empty list means the config is valid (FR-10). */
@@ -46,6 +49,9 @@ export function validateConfig(config: RuleConfig): string[] {
   }
   if (!(config.scopeCreepBlockerRatio > 0 && config.scopeCreepBlockerRatio <= 1)) {
     problems.push('Scope creep blocker must be more than 0% and at most 100%.');
+  }
+  if (!Number.isInteger(config.outcomeWindowDays) || config.outcomeWindowDays < 1 || config.outcomeWindowDays > 90) {
+    problems.push('Outcome window (days) must be a whole number from 1 to 90.');
   }
   return problems;
 }

@@ -4,7 +4,8 @@
  */
 import { invoke, requestJira, requestTeamworkGraph } from '@forge/bridge';
 import type { RuleConfig } from '../../../src/domain/config';
-import type { Decision, DecisionKind, VerdictSnapshot } from '../../../src/domain/decision';
+import type { Decision, DecisionKind, Signal, VerdictSnapshot } from '../../../src/domain/decision';
+import type { Calibration } from '../../../src/domain/outcome';
 import type { ProviderClient } from '../../../src/providers/client';
 import type { StoredBaseline } from '../../../src/storage/repository';
 
@@ -45,6 +46,21 @@ export const recordDecision = (payload: {
 
 export const freezeScope = (projectKey: string, releaseId: string, workItemKeys: string[]) =>
   call<StoredBaseline>('freezeScope', { projectKey, releaseId, workItemKeys });
+
+export interface History {
+  decisions: Decision[];
+  calibration: Calibration;
+}
+
+export const getHistory = (projectKey: string) => call<History>('getHistory', { projectKey });
+
+/** Re-check outcomes now. With releaseId + graphSignals, only that release, adding what this browser saw. */
+export const refreshOutcomes = (projectKey: string, releaseId?: string, graphSignals?: Signal[]) =>
+  call<History & { summary: { releases: number; decisionsUpdated: number; errors: string[] } }>('refreshOutcomes', {
+    projectKey,
+    releaseId,
+    graphSignals,
+  });
 
 /** Display names for account ids, cached for the session. */
 const names = new Map<string, Promise<string>>();

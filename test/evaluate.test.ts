@@ -155,7 +155,8 @@ describe('config validation', () => {
       productionEnvNames: [],
       codeItemTypes: [''],
       scopeCreepBlockerRatio: 0,
+      outcomeWindowDays: 0,
     });
-    expect(problems).toHaveLength(6);
+    expect(problems).toHaveLength(7);
   });
 });

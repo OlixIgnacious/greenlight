@@ -5,6 +5,14 @@ modules:
       resolver:
         function: resolver
       title: Greenlight
+  jira:issuePanel:
+    - key: greenlight-issue-panel
+      resource: issue-panel
+      resolver:
+        function: resolver
+      render: native
+      title: Greenlight
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
   jira:projectSettingsPage:
     - key: greenlight-settings
       resource: settings
@@ -12,18 +20,28 @@ modules:
         function: resolver
       render: native
       title: Greenlight
+  scheduledTrigger:
+    # Daily re-check of ship-decision outcomes (new bugs / incidents in Jira).
+    - key: greenlight-outcomes
+      function: outcomes
+      interval: day
   function:
     - key: resolver
       handler: index.handler
+    - key: outcomes
+      handler: index.outcomesRun
 resources:
   # Custom UI (React + Vite), built into static/main/build by `npm run build`.
   - key: main
     path: static/main/build
+  - key: issue-panel
+    path: src/frontend/issuePanel.jsx
   - key: settings
     path: src/frontend/settings.jsx
 permissions:
   scopes:
-    # Jira: versions, issues, links, users and permission checks (as the viewing user).
+    # Jira: versions, issues, links, users and permission checks (as the viewing user;
+    # the daily outcome job reads issues and versions as the app).
     - read:jira-work
     - read:jira-user
     # App storage: decisions, scope baselines and settings (ids and keys only).
