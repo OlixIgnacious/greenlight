@@ -1,42 +1,134 @@
 # Greenlight
 
-Answers "Is this release safe to ship?" from connected context (Jira + Atlassian Teamwork Graph), records the Go / No-go decision, and later checks whether the decision was right.
+**Is this release safe to ship?** Greenlight answers that question from connected context (Jira plus the Atlassian Teamwork Graph), records the team's Go / No-go decision with its reason, and later checks whether that decision turned out right. Over time a team sees how good its ship decisions really are.
 
-Built with Atlassian Forge for Codegeist 2026. Requirements: `../GREENLIGHT_REQUIREMENTS.md`. Plan: `../GREENLIGHT_PLAN.md`.
+A Forge app for Jira, built for Atlassian Codegeist 2026 (Apps for Software Teams).
 
-## Layout
+![Readiness view for a Red release](docs/readiness-2.4.0.jpg)
+
+## What it does
+
+1. **Pick a release** (a Jira fix version) on the project's Greenlight page.
+2. **Greenlight collects the evidence**: work items, statuses and links from Jira; pull requests and deployments from the Teamwork Graph. Everything is read as the viewing user, so it respects their permissions.
+3. **Deterministic rules find the gaps** and produce a verdict: Red, Amber or Green. Every gap links to its source. AI never decides the verdict.
+4. **The evidence graph** shows blockers from other teams → work items → pull requests → deployments, with problem nodes ringed and labelled with the rule they broke.
+5. **Record a decision**: Go, Go with risk, or No-go. A reason is required when the decision is risky or goes against a Red verdict. The decision is saved with a snapshot of the verdict and gaps at that moment.
+6. **Outcomes are checked after release**: new bugs or incidents filed against the release, or failed or rolled-back production deployments, mark the decision bad. A clean outcome window marks it good.
+7. **History shows calibration**: how often ship decisions on Green, Amber and Red verdicts turned out well, and what happened when the team overrode a Red verdict.
+
+![History and calibration](docs/history-calibration.jpg)
+
+## Rules
+
+| ID | Rule | Severity |
+|----|------|----------|
+| G1 | Requirement page with no work item in the release (optional, needs requirement docs) | Blocker |
+| G2 | Done story, task or bug with no linked pull request | Warning |
+| G2b | In-progress item with no pull request for longer than the stale limit | Info |
+| G3 | Merged pull request not in a successful production deployment | Blocker |
+| G4 | Done item whose pull request is still open or was declined | Warning |
+| G5 | Item blocked by an unfinished item from another project or team | Blocker |
+| G6 | Unfinished item not updated for longer than the stale limit | Warning |
+| G7 | Items added after the scope freeze (blocker above the configured share) | Warning / Blocker |
+
+**Verdict:** Red if there is any blocker. Amber if there are no blockers but the warnings reach the threshold, or the scope changed after the freeze. Green otherwise.
+
+**Coverage metrics:** done items with code, merged code in production, and requirements covered. Each shows "n/a" when there isn't enough data, never a misleading 0%.
+
+**Jira-only mode:** when a release has no linked code data at all (for example, no GitHub or Bitbucket connected), the code rules are skipped with an explanation instead of reporting false gaps.
+
+All thresholds are editable per project in **Space settings → Apps → Greenlight** (project or Jira admins only).
+
+## How it works
+
+| Data | Source |
+|------|--------|
+| Releases, work items, statuses, links, changelog | Jira REST (as the user) |
+| Pull requests and deployments per work item | Teamwork Graph, one persisted Cypher query for the whole release (as the user) |
+| Decisions, scope freezes, settings | Forge key-value storage (ids, keys and reasons only, no issue content) |
+| Outcome signals | Jira bugs and incidents (daily scheduled job, as the app) plus failed deployments seen by users (the graph is user-only) |
+
+Forge modules:
+- **Project page:** Custom UI (React + Vite).
+- **Issue panel:** UI Kit. Shows the release verdict and the gaps for that issue.
+- **Project settings page:** UI Kit.
+- **Daily scheduled trigger:** re-checks outcomes.
+
+No external network calls and no external AI: the app is eligible for Runs on Atlassian.
+
+### Project layout
 
 ```
-src/domain/     pure TypeScript: types, rule config, rules G1–G7, verdict, metrics (no Forge imports)
-src/frontend/   Forge UI (project page)
-src/resolvers/  Forge resolvers (thin)
-test/           Vitest unit tests for the domain
-docs/           DECISIONS.md, GRAPH_QUERIES.md
+src/domain/      pure TypeScript: types, rules G1–G7, verdict, metrics, decisions, outcomes, calibration
+src/providers/   Jira and Teamwork Graph evidence collection (injected client, unit tested)
+src/services/    outcome signals and outcome refresh, shared by resolvers and the scheduled job
+src/storage/     repository over a key-value interface (Forge KVS in production, in-memory in tests)
+src/resolvers/   thin Forge resolvers with permission checks
+src/triggers/    daily outcome job
+src/frontend/    UI Kit issue panel and settings page
+src/demo/        development-only demo history seeding
+static/main/     Custom UI project page (React + Vite)
+scripts/         demo data seeding for Jira and GitHub
+test/            Vitest unit tests
+docs/            DECISIONS.md (design log), GRAPH_QUERIES.md (Teamwork Graph queries)
 ```
 
-## Develop
+## Setup
 
-The Forge CLI needs Node 22 or 24.
+You need Node 22 or 24, the Forge CLI (`npm i -g @forge/cli`), and a Jira Cloud site where you're an admin.
 
 ```bash
 npm install
-npm run check      # typecheck + lint + tests
-forge lint
+npm run check          # typecheck, lint, tests and the Custom UI build
+forge register         # once, if you are deploying your own copy of the app
 forge deploy --non-interactive -e development
+forge install --non-interactive --site <your-site>.atlassian.net --product jira --environment development
 ```
 
-Teamwork Graph queries must be registered once per app; see `docs/GRAPH_QUERIES.md`.
+Run `npm run build` (or `npm run check`) before every `forge deploy`, so the Custom UI in `static/main/build` is up to date.
+
+**Teamwork Graph query:** new Forge apps can't send raw Cypher, so the query Greenlight uses must be registered once against your app in the Teamwork Graph query builder. Then put its key in `src/graphQueries.ts`. See [docs/GRAPH_QUERIES.md](docs/GRAPH_QUERIES.md) for the query and the steps.
+
+**Code data:** for the code rules (G2–G4), connect GitHub, Bitbucket or GitLab to Jira (for example with the GitHub for Atlassian app) and include issue keys in branch names, PR titles or commit messages. Deployments are picked up from your CI's deployment events (for example GitHub Actions environments).
 
 ## Demo data
 
-Seeded, not hardcoded: the app code is generic.
+The demo data is seeded into a real site. The app code itself is generic, with nothing hardcoded for the demo.
 
 ```bash
-cp .env.example .env              # fill in your site, email and Atlassian API token
+cp .env.example .env              # your site, email and Atlassian API token (never committed)
 node scripts/seed-jira.mjs        # projects GL + PAY, versions 2.0.0 to 2.4.0, 35 issues
 node scripts/seed-github.mjs      # branches, PRs and production deployments in the demo repo
-# Then, in the development install: GL space settings > Apps > Greenlight > "Load demo history"
-# (labelled past decisions for 2.0.0-2.2.0 and a scope freeze for 2.4.0; development only).
 ```
 
-Expected: 2.3.0 is Green; 2.4.0 is Red (merged code not deployed, a blocker from the PAY team, scope creep after the freeze, done items without code, an open PR on a done item). History shows Go on Green and Amber turning out well and the Go-on-Red override on 2.2.0 turning out bad (bugs GL-7, GL-8).
+Then, in the **development** install, open GL **Space settings → Apps → Greenlight → Load demo history**. This writes labelled past decisions for 2.0.0–2.2.0 and a scope freeze for 2.4.0. It refuses to run in any other environment, every seeded record shows a "Seeded demo data" label, and the outcomes are computed from real Jira data rather than seeded.
+
+Expected results:
+- **2.3.0 is Green.**
+- **2.4.0 is Red**, with:
+  - merged code not deployed
+  - a blocker from the PAY team
+  - scope creep after the freeze
+  - done items without code
+  - an open PR on a done item
+- **History** shows Go decisions on Green and Amber turning out well, and the Go-on-Red override on 2.2.0 turning out bad (bugs GL-7 and GL-8).
+
+## Development
+
+```bash
+npm test             # Vitest unit tests
+npm run typecheck    # tsc --noEmit
+npm run lint         # ESLint
+npm run build        # Custom UI build
+forge lint           # manifest and Forge checks
+forge logs -e development --since 1h
+```
+
+Design decisions and verified platform facts are logged in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## Known limitations
+
+- PR→commit and deployment→commit links are not in GitHub for Atlassian data, so G3 compares deployment times with the PR's last update. Commit-level checking runs only when a data source provides those links.
+- The Teamwork Graph can only be read as a user, so failed-deployment outcome signals are added when someone views the release. The daily job uses Jira signals only.
+- G1 (requirement docs) is not collected yet.
+- The issue panel's "Open Greenlight" link opens the page on its default release.
