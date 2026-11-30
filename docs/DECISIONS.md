@@ -2,7 +2,11 @@
 
 Resolved [VERIFY] items and design choices (requirements §17.6). Newest first.
 
-## 2026-11-30
+## 2026-11-30 (later): graph validation in TWG Labs
+
+- **No PR→commit or deployment→commit links in GitHub for Atlassian data.** Both relationships are valid Cypher but return 0 results; PRs, commits, branches and deployments are each linked to the issue instead. So **G3 runs in issue-level mode**: a merged PR is "not deployed" when no successful production deployment linked to the same issue happened after the PR's last update. Providers set `capabilities.commits = false`; the code path is the existing "approximate" mode. The exact commit mode stays in the engine for providers that do send commit links (e.g. a future connector).
+- **Batching works.** `WHERE issue.ari IN $issueAris` with a List parameter returns a whole release in one call. `UNWIND` errors. This resolves risk K1.
+- **Scopes.** Dropped `read:graph:commit:external` (no longer used).
 
 - **New app.** `greenlight` (app id `6181f869-9fb9-4630-b63e-995ddecc0518`), separate from `greenlight-spike`, which stays as a reference.
 - **Teamwork Graph access.** Preview; no EAP enrollment. Curated + persisted queries only (no raw Cypher). User-only: no `asApp()`. See `../greenlight-spike/docs/SPIKE_RESULTS.md`.

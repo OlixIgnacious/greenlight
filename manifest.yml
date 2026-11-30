@@ -20,7 +20,6 @@ permissions:
     # A missing scope returns empty data rather than an error.
     - read:graph:issue:jira
     - read:graph:pull-request:external
-    - read:graph:commit:external
     - read:graph:deployment:external
 app:
   runtime:
