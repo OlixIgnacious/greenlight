@@ -1,0 +1,30 @@
+modules:
+  jira:projectPage:
+    - key: greenlight-project-page
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Greenlight
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+permissions:
+  scopes:
+    # Jira: versions, issues, links and changelog (read as the viewing user).
+    - read:jira-work
+    # Teamwork Graph: one scope per object type the queries touch.
+    # A missing scope returns empty data rather than an error.
+    - read:graph:issue:jira
+    - read:graph:pull-request:external
+    - read:graph:commit:external
+    - read:graph:deployment:external
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/6181f869-9fb9-4630-b63e-995ddecc0518

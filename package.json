@@ -1,0 +1,29 @@
+{
+  "name": "greenlight",
+  "version": "0.1.0",
+  "main": "index.js",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "lint": "eslint \"src/**/*.{js,jsx,ts,tsx}\" \"test/**/*.ts\"",
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run lint && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@typescript-eslint/eslint-plugin": "^7.18.0",
+    "@typescript-eslint/parser": "^7.18.0",
+    "eslint": "^8.56.0",
+    "eslint-plugin-react-hooks": "^4.6.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "@forge/bridge": "7.4.0-next.4",
+    "@forge/react": "12.6.0-next.2",
+    "@forge/resolver": "2.0.2",
+    "react": "^18.2.0"
+  },
+  "description": "Greenlight: release go/no-go from connected context (Codegeist 2026)"
+}
