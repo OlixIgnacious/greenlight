@@ -2,6 +2,15 @@
 
 Resolved [VERIFY] items and design choices (requirements §17.6). Newest first.
 
+## 2026-12-01 (later still): MCP tools for Rovo and external agents
+
+- **Three read-only tools** in one `rovo:mcp` module: `get-release-readiness`, `list-release-gaps`, `get-decision-history` (all `actionVerb: GET`). Recording decisions is not exposed: writes stay in the UI behind an explicit human action.
+- **Same engine as the UI, as the calling user:** backend `ProviderClient` over `api.asUser().requestJira` and `api.asUser().requestTeamworkGraph`, so agents see only what the user may see. Release lookup is by name (case-insensitive), defaulting to the next unreleased version; unknown names return the available releases.
+- **Manifest gotchas:** action descriptions must be 255 characters or fewer, and must be quoted when they contain a colon.
+- **`docs/skill.md`** tells external agents when to call which tool, how to read verdicts and gaps, and not to soften the rule-based verdict or imply a decision.
+- Not yet verified live: whether actions may call the Teamwork Graph as the user (undocumented), and the cloud id lookup from the action payload. Test from a Rovo Studio agent.
+- From 5 Jan 2027, apps with `rovo:mcp` must also define `app.rovo` metadata (after the hackathon; noted for later).
+
 ## 2026-12-01 (late night): seeded demo history
 
 - **Backdated, labelled demo history** instead of recording decisions by hand (which would all be dated today and give a thin calibration view). `src/demo/demoHistory.ts` writes past decisions for 2.0.0 (Go on Green), 2.1.0 (Go with risk on Amber) and 2.2.0 (Go on Red, the override), and a scope freeze for 2.4.0 that excludes the three late additions, so G7 fires.

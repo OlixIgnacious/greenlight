@@ -20,6 +20,69 @@ modules:
         function: resolver
       render: native
       title: Greenlight
+  # Read-only tools for Rovo agents and MCP clients (see docs/skill.md).
+  # Recording decisions is intentionally not exposed.
+  rovo:mcp:
+    - key: greenlight-mcp
+      name: Greenlight
+      tools:
+        - get-release-readiness
+        - list-release-gaps
+        - get-decision-history
+  action:
+    - key: get-release-readiness
+      name: Get release readiness
+      function: mcp-readiness
+      actionVerb: GET
+      description: "Answers whether a Jira release (fix version) is safe to ship: Greenlight verdict RED, AMBER or GREEN, reasons, blocker and warning counts, code coverage, top gaps with links, and the current Go/No-go decision."
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example GL.
+        versionName:
+          title: Release name
+          type: string
+          required: false
+          description: The Jira fix version name, for example 2.4.0. If omitted, the next unreleased version is used.
+    - key: list-release-gaps
+      name: List release gaps
+      function: mcp-gaps
+      actionVerb: GET
+      description: "Lists the gaps Greenlight found in a Jira release (e.g. merged code not in production, blocked by another team, done items without code, scope creep) with rule id, severity and links."
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example GL.
+        versionName:
+          title: Release name
+          type: string
+          required: false
+          description: The Jira fix version name. If omitted, the next unreleased version is used.
+        severity:
+          title: Severity
+          type: string
+          required: false
+          description: Only return gaps of this severity, one of blocker, warning or info.
+    - key: get-decision-history
+      name: Get decision history
+      function: mcp-history
+      actionVerb: GET
+      description: "Returns recorded ship decisions (Go, Go with risk, No-go) for a Jira project with the verdict at the time, reason and outcome after release, plus how often decisions on each verdict went well."
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example GL.
+        versionName:
+          title: Release name
+          type: string
+          required: false
+          description: Only return decisions for this fix version.
   scheduledTrigger:
     # Daily re-check of ship-decision outcomes (new bugs / incidents in Jira).
     - key: greenlight-outcomes
@@ -30,6 +93,12 @@ modules:
       handler: index.handler
     - key: outcomes
       handler: index.outcomesRun
+    - key: mcp-readiness
+      handler: index.getReleaseReadiness
+    - key: mcp-gaps
+      handler: index.listReleaseGaps
+    - key: mcp-history
+      handler: index.getDecisionHistory
 resources:
   # Custom UI (React + Vite), built into static/main/build by `npm run build`.
   - key: main
