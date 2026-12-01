@@ -64,7 +64,12 @@ export const recordDecision = (payload: {
   reason: string;
   verdictAtTime: VerdictSnapshot;
   gapIdsAtTime: string[];
-}) => call<{ ok: boolean; problems?: string[]; decision?: Decision; writtenToJira?: boolean }>('recordDecision', payload);
+  /** A work item in the release, used to email approvers through Jira. */
+  notifyIssueKey?: string;
+}) => call<{ ok: boolean; problems?: string[]; decision?: Decision; writtenToJira?: boolean; emailed?: number; emailError?: string }>(
+  'recordDecision',
+  payload,
+);
 
 export const reviewDecision = (payload: { projectKey: string; releaseId: string; decisionId: string; approve: boolean; note: string }) =>
   call<{ ok: boolean; problems?: string[]; decision?: Decision; writtenToJira?: boolean }>('reviewDecision', payload);
@@ -77,6 +82,8 @@ export const saveVerdict = (payload: {
   releaseDate?: string;
   released: boolean;
   verdict: VerdictSnapshot;
+  /** Other projects blocking this release (from G5 gaps), keys only. */
+  blockedBy: string[];
 }) => call<VerdictRecord>('saveVerdict', payload);
 
 export interface OverviewData {

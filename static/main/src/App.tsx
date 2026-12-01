@@ -14,6 +14,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { view } from '@forge/bridge';
 import { snapshot, type Decision } from '../../../src/domain/decision';
 import { evaluate } from '../../../src/domain/evaluate';
+import { blockingProjects } from '../../../src/domain/portfolio';
 import type { EvidenceBundle, Release } from '../../../src/domain/types';
 import { collectEvidence } from '../../../src/providers/collect';
 import { listEpics, listReleases } from '../../../src/providers/jira';
@@ -139,11 +140,12 @@ export function App() {
       .catch(() => outcomeChecked.delete(release.id));
   }, [load, ctx, release]);
 
-  // Remember the verdict for the overview page (versions only; epics are not on it).
+  // Remember the verdict (counts and blocking projects only) for the overview page.
   useEffect(() => {
-    if (!evaluation || !ctx || !release || release.kind === 'epic') return;
+    if (!evaluation || !ctx || !release) return;
     const { verdictAtTime } = snapshot(evaluation);
-    const key = `${release.id}:${verdictAtTime.level}:${JSON.stringify(verdictAtTime.counts)}`;
+    const blockedBy = blockingProjects(evaluation, ctx.projectKey);
+    const key = `${release.id}:${verdictAtTime.level}:${JSON.stringify(verdictAtTime.counts)}:${blockedBy.join(',')}`;
     if (verdictSaved.has(key)) return;
     verdictSaved.add(key);
     saveVerdict({
@@ -153,6 +155,7 @@ export function App() {
       releaseDate: release.releaseDate,
       released: release.released,
       verdict: verdictAtTime,
+      blockedBy,
     }).catch(() => verdictSaved.delete(key));
   }, [evaluation, ctx, release]);
 
@@ -277,6 +280,11 @@ export function App() {
             decisions={load.state.decisions}
             governance={load.state.governance}
             viewer={load.state.viewer}
+            notifyIssueKey={
+              // Prefer an item a gap is about (most relevant to approvers), else any item in the release.
+              evaluation.gaps.flatMap((g) => g.workItemKeys).find((k) => k.startsWith(`${ctx.projectKey}-`)) ??
+              load.bundle.workItems.find((i) => i.key.startsWith(`${ctx.projectKey}-`))?.key
+            }
             onRecorded={addDecision}
             onReviewed={replaceDecision}
           />

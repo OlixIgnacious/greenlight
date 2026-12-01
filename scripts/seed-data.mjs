@@ -13,17 +13,24 @@
 
 export const SEED_LABEL_PREFIX = 'gl-seed-';
 
+/** `category` is the Jira project category, which the Greenlight overview shows as the department. */
 export const PROJECTS = [
-  { key: 'GL', name: 'Greenlight Demo (Checkout Web)' },
-  { key: 'PAY', name: 'Payments Platform (other team)' },
+  { key: 'GL', name: 'Greenlight Demo (Checkout Web)', category: 'Commerce' },
+  { key: 'PAY', name: 'Payments Platform (other team)', category: 'Payments' },
+];
+
+export const CATEGORIES = [
+  { name: 'Commerce', description: 'Checkout and storefront teams' },
+  { name: 'Payments', description: 'Payments platform teams' },
 ];
 
 export const VERSIONS = [
   { name: '2.0.0', released: true, releaseDate: '2026-10-15', description: 'Historical release (seeded)' },
   { name: '2.1.0', released: true, releaseDate: '2026-11-01', description: 'Historical release (seeded)' },
   { name: '2.2.0', released: true, releaseDate: '2026-11-20', description: 'Historical release (seeded)' },
-  { name: '2.3.0', released: false, description: 'Clean release: expected Green' },
-  { name: '2.4.0', released: false, description: 'Messy release: expected Red' },
+  // Due dates for the overview: 2.3.0 is just past due (Green, but nobody has decided), 2.4.0 is due in a few days.
+  { name: '2.3.0', released: false, releaseDate: '2026-11-28', description: 'Clean release: expected Green' },
+  { name: '2.4.0', released: false, releaseDate: '2026-12-05', description: 'Messy release: expected Red' },
 ];
 
 /** status: 'todo' | 'inprogress' | 'done' (mapped to a transition with that status category). */

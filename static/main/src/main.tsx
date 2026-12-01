@@ -2,13 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { view } from '@forge/bridge';
 import { App } from './App';
+import { Gadget } from './Gadget';
 import { Overview } from './Overview';
 import './styles.css';
 
 // Load Atlassian design tokens (light/dark) into this iframe so the page matches Jira.
 view.theme.enable().catch(() => undefined);
 
-/** One Custom UI bundle serves two modules: the project page and the overview (global page). */
+/** One Custom UI bundle serves three modules: the project page, the overview (global page) and the dashboard gadget. */
 function Root() {
   const [moduleKey, setModuleKey] = useState<string | null>(null);
   useEffect(() => {
@@ -18,7 +19,9 @@ function Root() {
       .catch(() => setModuleKey('greenlight-project-page'));
   }, []);
   if (!moduleKey) return null;
-  return moduleKey === 'greenlight-overview' ? <Overview /> : <App />;
+  if (moduleKey === 'greenlight-overview') return <Overview />;
+  if (moduleKey === 'greenlight-gadget') return <Gadget />;
+  return <App />;
 }
 
 createRoot(document.getElementById('root')!).render(

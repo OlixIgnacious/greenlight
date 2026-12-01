@@ -34,6 +34,7 @@ import { nextTouch, type OwnTouch } from '../domain/touches';
 import type { Decision } from '../domain/decision';
 import type { Gap, RuleId, Severity, VerdictLevel } from '../domain/types';
 import { refreshOutcomes } from '../services/outcomes';
+import { approvalRecipients, approvalRequestEmail, approvalResultEmail, type Email } from '../services/approvalEmails';
 import {
   decisionPropertyKey,
   decisionPropertyValue,
@@ -146,6 +147,46 @@ async function writeBack(decision: Decision): Promise<boolean> {
   }
 }
 
+/** Link to a release on its project's Greenlight page (for emails). */
+async function releaseUrl(projectKey: string, releaseId: string): Promise<string | undefined> {
+  const site = await siteBase('app');
+  const ctx = getAppContext();
+  if (!site) return undefined;
+  return `${site.replace(/\/+$/, '')}/jira/software/projects/${projectKey}/apps/${ctx.appAri.appId}/${ctx.environmentAri.environmentId}/release/${releaseId}`;
+}
+
+async function displayName(accountId: string): Promise<string> {
+  try {
+    const u = (await jiraGetter('user')(`/rest/api/3/user?accountId=${encodeURIComponent(accountId)}`)) as { displayName?: string };
+    return u.displayName ?? 'Someone';
+  } catch {
+    return 'Someone';
+  }
+}
+
+/**
+ * Send an email through Jira's issue "notify" (as the calling user) to the
+ * given people only. Best effort: returns how many were emailed, never throws.
+ */
+async function sendEmail(issueKey: string | undefined, email: Email, accountIds: string[]): Promise<{ sent: number; error?: string }> {
+  if (!issueKey || accountIds.length === 0) return { sent: 0 };
+  try {
+    await jiraWriter('user')('POST', `/rest/api/3/issue/${issueKey}/notify`, {
+      subject: email.subject,
+      textBody: email.textBody,
+      htmlBody: email.htmlBody,
+      to: { reporter: false, assignee: false, watchers: false, voters: false, users: accountIds.map((accountId) => ({ accountId })) },
+    });
+    return { sent: accountIds.length };
+  } catch (error) {
+    const text = error instanceof Error ? error.message : String(error);
+    console.warn(`Greenlight: approval email failed: ${text}`);
+    // Jira's own reason (e.g. "Outgoing emails disabled.") is the useful part.
+    const reason = /"errorMessages":\["([^"]+)"/.exec(text)?.[1] ?? 'Jira could not send the email.';
+    return { sent: 0, error: reason };
+  }
+}
+
 /** Append a Go / Go with risk / No-go decision (FR-5). */
 resolver.define('recordDecision', async ({ payload, context }) => {
   const projectKey = await requirePermission(payload.projectKey, 'BROWSE_PROJECTS');
@@ -170,10 +211,35 @@ resolver.define('recordDecision', async ({ payload, context }) => {
     now: new Date().toISOString(),
     approval: initialApproval(input.decision, verdictAtTime.level, governance),
   });
+  // A work item in this project's release, to send approval emails through Jira.
+  if (typeof payload.notifyIssueKey === 'string' && ISSUE_KEY.test(payload.notifyIssueKey) && payload.notifyIssueKey.startsWith(`${projectKey}-`)) {
+    decision.notifyIssueKey = payload.notifyIssueKey;
+  }
   await repo.saveDecision(decision);
   // While it waits for approval, the property says shipping is not allowed.
   const writtenToJira = await writeBack(decision);
-  return { ok: true, decision, writtenToJira };
+
+  // Ask the approvers by email (best effort; the decision is saved either way).
+  let emailed = 0;
+  let emailError: string | undefined;
+  if (decision.approval?.status === 'pending') {
+    let lead: string | undefined;
+    if (governance.approvers.length === 0) {
+      lead = ((await jiraGetter('user')(`/rest/api/3/project/${projectKey}`).catch(() => ({}))) as { lead?: { accountId?: string } }).lead?.accountId;
+    }
+    const to = approvalRecipients(decision, governance, lead);
+    const email = approvalRequestEmail(decision, await displayName(context.accountId), await releaseUrl(projectKey, decision.releaseId));
+    if (to.length === 0) {
+      emailError = 'No approver to email (no approvers listed and no project lead other than you).';
+    } else if (!decision.notifyIssueKey) {
+      emailError = 'No work item in this release to send the email through.';
+    } else {
+      const result = await sendEmail(decision.notifyIssueKey, email, to);
+      emailed = result.sent;
+      emailError = result.error;
+    }
+  }
+  return { ok: true, decision, writtenToJira, emailed, emailError };
 });
 
 /**
@@ -201,7 +267,14 @@ resolver.define('reviewDecision', async ({ payload, context }) => {
   await repo.saveDecision(updated); // same key: replaces the pending record
   // Only the release's newest decision is what pipelines read.
   const writtenToJira = decisions[0]?.id === updated.id ? await writeBack(updated) : false;
-  return { ok: true, decision: updated, writtenToJira };
+
+  // Tell the person who made the decision (best effort).
+  let emailed = 0;
+  if (updated.decidedBy !== context.accountId) {
+    const email = approvalResultEmail(updated, await displayName(context.accountId), await releaseUrl(projectKey, updated.releaseId));
+    emailed = (await sendEmail(updated.notifyIssueKey, email, [updated.decidedBy])).sent;
+  }
+  return { ok: true, decision: updated, writtenToJira, emailed };
 });
 
 /** Freeze (or re-freeze) the scope of a release (FR-6). */
@@ -318,6 +391,7 @@ resolver.define('refreshOutcomes', async ({ payload }) => {
 });
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const PROJECT_KEY = /^[A-Z][A-Z0-9_]{0,19}$/;
 
 /**
  * Remember the verdict the caller just saw for a release, so the overview page
@@ -338,6 +412,10 @@ resolver.define('saveVerdict', async ({ payload }) => {
     counts: v.counts,
     metrics: v.metrics,
     checkedAt: new Date().toISOString(),
+    // Other projects blocking this release (G5): project keys only.
+    blockedBy: Array.isArray(payload.blockedBy)
+      ? [...new Set((payload.blockedBy as unknown[]).filter((k): k is string => typeof k === 'string' && PROJECT_KEY.test(k)))].slice(0, 20)
+      : [],
   };
   await repo.saveVerdict(record);
   return record;

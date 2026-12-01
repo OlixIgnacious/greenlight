@@ -154,8 +154,8 @@ export async function listEpics(client: ProviderClient, projectKey: string, max 
   const jql = encodeURIComponent(
     `project = "${projectKey}" AND issuetype = Epic AND statusCategory != Done ORDER BY updated DESC`,
   );
-  const page = (await client.jiraGet(`/rest/api/3/search/jql?jql=${jql}&fields=summary&maxResults=${max}`)) as {
-    issues?: { id: string; key: string; fields?: { summary?: string } }[];
+  const page = (await client.jiraGet(`/rest/api/3/search/jql?jql=${jql}&fields=summary,duedate&maxResults=${max}`)) as {
+    issues?: { id: string; key: string; fields?: { summary?: string; duedate?: string } }[];
   };
   return (page.issues ?? []).map((i) => ({
     id: `epic-${i.id}`,
@@ -164,6 +164,8 @@ export async function listEpics(client: ProviderClient, projectKey: string, max 
     released: false,
     kind: 'epic' as const,
     epicKey: i.key,
+    // An epic's due date stands in for a release date (used by the overview).
+    ...(i.fields?.duedate ? { releaseDate: i.fields.duedate } : {}),
   }));
 }
 

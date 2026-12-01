@@ -46,6 +46,8 @@ export interface Decision {
    * left out of calibration.
    */
   approval?: Approval;
+  /** A work item in the release, used to send approval emails through Jira (key only). */
+  notifyIssueKey?: string;
 }
 
 export interface DecisionInput {

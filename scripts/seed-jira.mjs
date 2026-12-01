@@ -14,7 +14,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ISSUES, PROJECTS, SEED_LABEL_PREFIX, VERSIONS } from './seed-data.mjs';
+import { CATEGORIES, ISSUES, PROJECTS, SEED_LABEL_PREFIX, VERSIONS } from './seed-data.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -70,6 +70,24 @@ for (const p of PROJECTS) {
   projects[p.key] = project;
 }
 
+// ---- Project categories (the overview's departments) ----
+const existingCategories = await api('GET', '/rest/api/3/projectCategory');
+const categoryIds = {};
+for (const c of CATEGORIES) {
+  let category = existingCategories.find((x) => x.name === c.name);
+  if (!category) {
+    category = await api('POST', '/rest/api/3/projectCategory', c);
+    log(`Created project category ${c.name}`);
+  }
+  categoryIds[c.name] = category.id;
+}
+for (const p of PROJECTS) {
+  if (p.category && projects[p.key].projectCategory?.name !== p.category) {
+    await api('PUT', `/rest/api/3/project/${p.key}`, { categoryId: Number(categoryIds[p.category]) });
+    log(`Set ${p.key} category to ${p.category}`);
+  }
+}
+
 // ---- Versions (GL only) ----
 const versions = {};
 const existingVersions = await api('GET', '/rest/api/3/project/GL/versions');
@@ -84,6 +102,9 @@ for (const v of VERSIONS) {
       releaseDate: v.releaseDate,
     });
     log(`Created version ${v.name}`);
+  } else if (v.releaseDate && version.releaseDate !== v.releaseDate) {
+    version = await api('PUT', `/rest/api/3/version/${version.id}`, { releaseDate: v.releaseDate });
+    log(`Set ${v.name} release date to ${v.releaseDate}`);
   }
   versions[v.name] = version;
 }

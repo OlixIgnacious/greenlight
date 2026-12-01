@@ -32,7 +32,8 @@ Greenlight stores the following in Forge hosted storage for your site:
 | Ship decisions: decision type, the reason typed by the user, release id and name, verdict and gap ids at that time, timestamp, outcome signals (issue keys or deployment ids) | Decision history and calibration |
 | Atlassian account id of the person who recorded a decision or froze a release's scope, and of anyone who approved or rejected a decision | Show who made and approved the decision |
 | Approval settings: the account ids of people allowed to record and approve decisions, and an optional note typed by an approver | Decision approvals |
-| Each release's last checked verdict: release id and name, release date, verdict level, gap counts and coverage percentages, time checked | The company-wide overview page |
+| Each release's last checked verdict: release id and name, release date, verdict level, gap counts and coverage percentages, the keys of other projects blocking it, time checked | The company-wide overview page and dashboard gadget |
+| The key of one work item in the release, saved with a decision that needs approval | Sending approval emails through Jira |
 | Scope freeze: release id, work item keys, timestamp | Detect scope changes (rule G7) |
 | Project settings: rule thresholds and names | Configure the rules |
 | Operational records: which gap notifications and fix tickets were already created, and when the app last updated an issue | Avoid duplicates; keep the app's own updates from hiding stale items |
@@ -48,6 +49,8 @@ Only when a user clicks the matching button, the app:
 - creates a fix ticket linked to a gap
 
 These actions run as the user who clicked.
+
+When a decision needs approval, Greenlight asks Jira to email the approvers, or the project lead if none are listed. When the decision is reviewed, Jira emails the person who made it. The email is Jira's own notification email, sent for a work item in the release to those people only. It contains the project, the release, the decision, its verdict, and the reason or note people typed.
 
 ## Sharing
 

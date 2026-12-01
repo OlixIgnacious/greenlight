@@ -176,10 +176,12 @@ export function DecisionPanel(props: {
   decisions: Decision[];
   governance: Governance;
   viewer: Viewer;
+  /** A work item in the release, used to email approvers through Jira. */
+  notifyIssueKey?: string;
   onRecorded: (decision: Decision) => void;
   onReviewed: (decision: Decision) => void;
 }) {
-  const { projectKey, release, evaluation, decisions, governance, viewer, onRecorded, onReviewed } = props;
+  const { projectKey, release, evaluation, decisions, governance, viewer, notifyIssueKey, onRecorded, onReviewed } = props;
   const level = evaluation.verdict.level;
   const [choice, setChoice] = useState<DecisionKind | null>(null);
   const [reason, setReason] = useState('');
@@ -202,6 +204,7 @@ export function DecisionPanel(props: {
         decision: choice,
         reason,
         ...snapshot(evaluation),
+        notifyIssueKey,
       });
       if (!result.ok || !result.decision) {
         setProblems(result.problems ?? ['The decision could not be saved.']);
@@ -210,7 +213,13 @@ export function DecisionPanel(props: {
       onRecorded(result.decision);
       setSaved(
         result.decision.approval?.status === 'pending'
-          ? `${DECISION_LABELS[choice]} recorded. It needs approval before it counts; until then the Jira property says shipping is not allowed.`
+          ? `${DECISION_LABELS[choice]} recorded. It needs approval before it counts; until then the Jira property says shipping is not allowed.${
+              result.emailed
+                ? ` Emailed ${result.emailed === 1 ? 'the approver' : `${result.emailed} approvers`}.`
+                : result.emailError
+                  ? ` Approvers were not emailed: ${result.emailError} They can still see it on the Greenlight overview.`
+                  : ''
+            }`
           : `${DECISION_LABELS[choice]} recorded${result.writtenToJira ? ' and saved to the Jira project for deploy pipelines (property greenlight.decision.' + release.id + ')' : ''}.`,
       );
       setChoice(null);
@@ -244,7 +253,10 @@ export function DecisionPanel(props: {
           governance={governance}
           canReview={canReview(current)}
           isOwn={current.decidedBy === viewer.accountId}
-          onReviewed={onReviewed}
+          onReviewed={(d) => {
+            setSaved(null);
+            onReviewed(d);
+          }}
         />
       )}
       {current?.approval && current.approval.status !== 'pending' && current.approval.reviewedBy && (

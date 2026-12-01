@@ -11,7 +11,7 @@ These are the answers for the Marketplace **Privacy & Security** tab, taken from
 | Is the app eligible for "Runs on Atlassian"? | **Yes:** Forge-hosted, no egress, no remote back end. |
 | What End-User Data does the app store? | Atlassian account ids (decision author, approver, scope freeze author, and the people listed as decision makers or approvers); free-text decision reasons (up to 2,000 characters) and approval notes (up to 1,000); project keys, release ids and names; issue keys; gap ids; timestamps; rule settings; each release's last verdict as counts and percentages. No issue content, code, names or email addresses. |
 | Does the app store personal data? | **Yes, limited:** Atlassian account ids, and any personal information users type into a decision reason or approval note. |
-| Does the app write data back to the Atlassian product? | **Yes:** (1) the decision to a Jira project property `greenlight.decision.<versionId>` (as the app); (2) comments and fix tickets, only when a user clicks the button (as that user). |
+| Does the app write data back to the Atlassian product? | **Yes:** (1) the decision to a Jira project property `greenlight.decision.<versionId>` (as the app); (2) comments and fix tickets, only when a user clicks the button (as that user); (3) approval emails sent through Jira's issue notify API to approvers and deciders (as the user). |
 | Does the app log End-User Data? | **No intentional logging.** Logs contain counts and error messages only. Error text from Jira APIs may include keys or ids. |
 | Does the app use AI or LLMs? | **No external AI.** Verdicts are computed by deterministic rules. The optional Rovo agent uses Atlassian Rovo; it reads the app's read-only tools and does not change data. |
 

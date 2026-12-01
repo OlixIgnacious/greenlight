@@ -87,7 +87,12 @@ The same data always gives the same verdict, and AI never decides it.
 
 **Approvals for risky calls.** Choose who may decide. Require a second person to approve shipping against a Red verdict; until then, the decision doesn't count and your pipeline won't ship.
 
-**One page for leadership.** The Greenlight overview shows every upcoming release across your projects, grouped by department: verdicts, decisions waiting for approval, Red overrides, and how good each department's ship calls have been.
+**One page for leadership.** The Greenlight overview, also available as a Jira dashboard gadget, shows every upcoming release across your projects, grouped by department:
+- verdicts
+- which team is blocking which
+- decisions waiting for approval
+- what shipped recently and how it went
+- whether each department's ship calls are improving quarter by quarter
 
 **Outcomes and calibration.** After release, new bugs, incidents and failed or rolled-back deployments mark a decision bad; a clean outcome window marks it good. The History tab shows how often decisions on each verdict went well.
 

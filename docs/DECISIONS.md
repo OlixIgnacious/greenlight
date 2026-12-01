@@ -2,6 +2,18 @@
 
 Resolved [VERIFY] items and design choices (requirements §17.6). Newest first.
 
+## 2026-12-01 (overview, round 2): dependencies, recent releases, trends, emails, gadget
+
+- **Departments for the demo:** project categories Commerce (GL) and Payments (PAY), created by `seed-jira.mjs`. GL 2.3.0 is due 2026-11-28 (overdue, Green, undecided) and 2.4.0 is due 2026-12-05.
+- **Cross-team dependencies:** each saved verdict also stores `blockedBy` (keys of other projects from G5 gaps; keys only). The overview groups them by blocking project. With a department filter, it keeps a dependency when either side is in that department, so Payments shows as blocking Commerce. Projects the viewer can't see appear as a bare key.
+- **Recently shipped:** released versions from the last 90 days, each with its latest *effective* decision and outcome. "Shipped without a Greenlight decision" is flagged, because leadership wants to see that.
+- **Trends:** quarterly calibration by decision date (latest effective decision per release).
+- **Small samples:** rates with fewer than 3 judged releases carry an "early data" label.
+- **Epics on the overview:** opt-in ("Include epics"), up to 20 open epics per project, with the epic's due date as its release date.
+- **Approval emails:** Forge can't send email, so Greenlight uses Jira's `POST /issue/{key}/notify` as the user. It sends to the listed approvers (or the project lead), never the decider when approvers must be someone else, and emails the decider when the decision is reviewed. The anchor work item is a release item a gap is about, stored on the decision as `notifyIssueKey`.
+  - Verified that the request goes through. The demo site answers 403 "Outgoing emails disabled.", and the page now says so instead of failing silently.
+- **Dashboard gadget:** `jira:dashboardGadget` on the same Custom UI bundle (`moduleKey` dispatch). It shows the next 30 days in brief with a link to the overview. Verified on a private dashboard, "Greenlight leadership view", on the main site.
+
 ## 2026-12-01 (governance): decision approvals and the stakeholder overview
 
 - **Approvals live on the decision.** A decision that needs approval gets `approval: { status: 'pending', requiredBecause }`. An approve or reject updates that same KVS record (same key), keeping the log append-only per decision. Rules are pure in `src/domain/governance.ts` and checked again in the `recordDecision` / `reviewDecision` resolvers.

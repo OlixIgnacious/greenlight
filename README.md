@@ -12,7 +12,7 @@ Greenlight answers that question from connected context across Jira, the Atlassi
 ![Teamwork Graph](https://img.shields.io/badge/Teamwork%20Graph-persisted%20Cypher-6554C0)
 ![Rovo](https://img.shields.io/badge/Rovo-agent%20%2B%20MCP%20tools-8F7EE7)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-120%20passing-2EA44F)
+![Tests](https://img.shields.io/badge/tests-129%20passing-2EA44F)
 ![Egress](https://img.shields.io/badge/egress-none-2EA44F)
 
 *Built for Atlassian Codegeist 2026: Apps for Software Teams*
@@ -69,7 +69,7 @@ Every release ends with someone asking *"can we ship?"* Today the answer comes f
 | **Evidence graph** | Other teams' blockers → work items → pull requests → production deployments. Problem nodes get a colored ring *and* a rule badge, and a List view is the accessible alternative. |
 | **Decision record** | Go, Go with risk or No-go. A reason is required when the call is risky or overrides Red. Each decision snapshots the verdict and gaps at that moment. |
 | **Decision approvals** | Choose who may decide, and require a second person to approve risky calls (by default: shipping against Red). Until approved, the decision doesn't count and pipelines won't ship. |
-| **Overview for stakeholders** | One page for leadership: every upcoming release across the projects you can see, grouped by department, with verdicts, decisions waiting for approval, Red overrides and decision quality per department. |
+| **Overview for stakeholders** | One page for leadership, plus a Jira dashboard gadget, covering the projects you can see, grouped by department:<ul><li>upcoming releases and their verdicts</li><li>who is blocking whom across teams</li><li>decisions waiting for approval</li><li>what shipped recently and how it went</li><li>decision quality per department and per quarter</li></ul> |
 | **Outcome tracking** | After release: new bugs, incidents, and failed or rolled-back production deployments mark a decision *bad*; a clean outcome window marks it *good*. |
 | **Calibration** | How often ship decisions on Green, Amber and Red verdicts went well, and what happened when the team overrode Red. |
 | **Act on gaps** | **Notify owners** (one comment per affected issue, @-mentioning the assignee), **Create fix ticket** (a linked task in the release), **write the decision back to Jira** for deploy pipelines. |
@@ -113,7 +113,7 @@ flowchart LR
 flowchart TB
     subgraph Surfaces["User and agent surfaces"]
         PP["Project page<br/>Custom UI · React + Vite"]
-        OV["Overview (global page)<br/>departments · approvals"]
+        OV["Overview + dashboard gadget<br/>departments · approvals · dependencies"]
         IP["Issue panel<br/>UI Kit"]
         SP["Settings page<br/>UI Kit"]
         AG["Rovo agent + MCP tools<br/>read-only actions"]
@@ -213,7 +213,7 @@ stateDiagram-v2
 | Releases, work items, statuses, issue links, changelog | Jira REST | User |
 | Pull requests and deployments per work item | Teamwork Graph: persisted Cypher query `greenlight_releaseDevArtifacts` | User (the graph is user-only) |
 | Requirement pages (G1) | Release *Related work* in the Requirements category, plus (optional) Confluence pages labelled `requirements` + `release-<name>` | User |
-| Decisions and approvals, scope freezes, settings, last verdict per release, notification log | Forge key-value storage | App |
+| Decisions and approvals, scope freezes, settings, last verdict per release (counts and blocking project keys), notification log | Forge key-value storage | App |
 | Outcome signals | Jira bugs and incidents (daily job); failed or rolled-back deployments (on view) | App / User |
 
 See [docs/GRAPH_QUERIES.md](docs/GRAPH_QUERIES.md) for the Cypher query, how responses are parsed, and what we learned validating it.
@@ -279,7 +279,7 @@ Also in **Space settings → Apps → Greenlight**, project admins choose:
 | Approvers | Project administrators |
 | Approvers can't approve their own decisions | On |
 
-A decision that needs approval shows **Waiting for approval** on the release and in the overview. Until someone approves it:
+A decision that needs approval shows **Waiting for approval** on the release and in the overview, and Greenlight **emails the approvers**. If no approvers are listed, it emails the project lead. Forge apps can't send email, so this uses Jira's own notification email on a work item in the release, sent only to those people. When the decision is approved or rejected, the person who made it gets an email too. If the site has outgoing email turned off, the page says the email wasn't sent. Until someone approves it:
 - it doesn't count in calibration
 - the Jira property says `shipAllowed: false`, so `check-ship` blocks the deploy
 
@@ -289,12 +289,32 @@ Approvers approve or reject it with an optional note, from the release or from t
 
 **Apps → Greenlight overview** is a single page for engineering leadership, covering every project the viewer can browse:
 
-- **Summary:** upcoming releases (overdue, without a decision), last verdicts (Red / Amber / Green / not checked), decisions waiting for approval, and Red overrides in the last 90 days.
+- **Summary:**
+  - upcoming releases, including overdue ones and those without a decision
+  - last verdicts by colour
+  - releases blocked by other teams
+  - decisions waiting for approval
+  - releases shipped in the last 90 days, how many went bad, and how many shipped without a decision
+  - Red overrides
 - **Waiting for approval:** approve or reject in place, if you're an approver.
-- **Upcoming releases:** department, release, due date, last verdict and when it was checked, decision and approval state. **Check** re-runs the full check as you; **Open** jumps to the release.
-- **How good are our ship decisions?** Calibration per department and per project: the share of decisions that went well on Green, Amber and Red, and how many Red overrides went bad.
+- **Cross-team dependencies:** who is holding up whom, for example "PAY · Payments is blocking GL 2.4.0 (RED, Commerce)". This comes from the G5 rule and stores project keys only.
+- **Upcoming releases:** department, release (with "Blocked by …" tags), due date, last verdict and when it was checked, decision and approval state. **Check** re-runs the full check as you; **Open** jumps to the release.
+- **Recently shipped:** each release from the last 90 days with the decision that took effect, the verdict it was made on, and its outcome. It also flags releases that shipped without a Greenlight decision.
+- **How good are our ship decisions?** Calibration per department and per project: the share of decisions that went well on Green, Amber and Red, Red overrides that went bad, and how many releases each department is blocking. Rates based on fewer than 3 judged releases are marked **early data**.
+- **Are our ship decisions improving?** The same numbers by quarter.
 
-**Departments** are Jira project categories. Filter by department and by how far ahead to look (2 weeks to any time).
+**Filters:**
+- **Department:** Jira project categories.
+- **Due within:** 2 weeks to any time.
+- **Include epics:** adds open epics, using each epic's due date.
+
+**Dashboard gadget.** Add **Greenlight release readiness** to any Jira dashboard. It shows the next 30 days in brief:
+- releases due
+- Red verdicts
+- releases blocked by other teams
+- decisions waiting for approval
+- recent bad outcomes
+- the soonest five releases, with a link to the full overview
 
 Verdicts on the overview are the last ones anyone saw. They're saved as counts only whenever a release is opened in Greenlight, and marked out of date after 24 hours. Checking every release live on load would mean hundreds of API calls, so the page uses these stored verdicts and offers **Check** for fresh ones.
 
@@ -334,7 +354,7 @@ The demo data is seeded into a real site. The app code is generic, with nothing 
 
 ```bash
 cp .env.example .env                 # site, email, Atlassian API token (gitignored)
-node scripts/seed-jira.mjs           # projects GL + PAY, versions 2.0.0–2.4.0, 35 issues
+node scripts/seed-jira.mjs           # projects GL + PAY (departments Commerce, Payments), versions 2.0.0–2.4.0 with dates, 35 issues
 node scripts/seed-github.mjs         # branches, PRs, production deployments in the demo repo
 node scripts/seed-requirements.mjs   # Confluence requirement pages: Related work + labels
 ```
@@ -350,7 +370,7 @@ Then, in the **development** install, open **GL → Space settings → Apps → 
 ## Development and testing
 
 ```bash
-npm test             # 120 Vitest unit tests
+npm test             # 129 Vitest unit tests
 npm run typecheck    # tsc --noEmit (strict)
 npm run lint         # ESLint
 npm run build        # Custom UI
@@ -363,8 +383,8 @@ forge logs -e development --since 1h
   - the verdict and metrics
   - both providers (using recorded API responses)
   - outcomes and calibration
-  - approvals
-  - the overview roll-up
+  - approvals and approval emails
+  - the overview roll-up (dependencies, recent releases, quarterly trends)
   - the graph layout and storage
   - the Jira comment builders
 - **End to end:** a full run on two sites (one with demo data, one fresh with Rovo) is written up in [docs/E2E.md](docs/E2E.md), including the five issues it found and fixed.
@@ -379,14 +399,14 @@ greenlight/
 │   ├── domain/           pure TypeScript: rules G1–G7, verdict, decisions, approvals, outcomes, overview roll-up
 │   │   └── rules/        codeRules.ts (G2–G4), workRules.ts (G1, G5–G7)
 │   ├── providers/        Jira, Teamwork Graph, requirements (Related work + Confluence), collector
-│   ├── services/         outcome signals and refresh; gap actions (comments, fix tickets, write-back)
+│   ├── services/         outcome signals and refresh; gap actions (comments, fix tickets, write-back); approval emails
 │   ├── storage/          repository over KVS (in-memory in tests)
 │   ├── resolvers/        permission-checked Forge resolvers
 │   ├── mcp/              Rovo / MCP actions
 │   ├── triggers/         daily outcome job
 │   ├── frontend/         UI Kit issue panel and settings page
 │   └── demo/             development-only demo history
-├── static/main/          Custom UI: project page and overview (React + Vite)
+├── static/main/          Custom UI: project page, overview and dashboard gadget (React + Vite)
 ├── resources/agent/      Rovo agent prompt
 ├── scripts/              seed scripts and the check-ship CI gate
 ├── test/                 Vitest suites
@@ -432,7 +452,7 @@ The full checklist is at the end of [listing.md](marketplace/listing.md#before-y
 ## Roadmap
 
 - Requirement pages as nodes in the evidence graph
-- Opt-in Slack or email digests to gap owners, and notifications to approvers
+- Opt-in Slack or email digests to gap owners
 - Approval chains (several approvers) and per-department approval rules
 - Commit-level G3 via a Teamwork Graph connector or the DevOps APIs
 - Release comparison and calibration trends over time

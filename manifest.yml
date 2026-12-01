@@ -14,6 +14,15 @@ modules:
       resolver:
         function: resolver
       title: Greenlight overview
+  # The same summary as a gadget leaders can add to their existing Jira dashboards.
+  jira:dashboardGadget:
+    - key: greenlight-gadget
+      title: Greenlight release readiness
+      description: Upcoming releases, Red verdicts, cross-team blocks and decisions waiting for approval across your projects.
+      thumbnail: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      resource: main
+      resolver:
+        function: resolver
   jira:issuePanel:
     - key: greenlight-issue-panel
       resource: issue-panel
