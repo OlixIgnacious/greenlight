@@ -15,7 +15,7 @@ import { calibrate } from '../domain/outcome';
 import type { Evaluation, EvidenceBundle, Release, Severity } from '../domain/types';
 import type { GraphResponse, ProviderClient } from '../providers/client';
 import { collectEvidence } from '../providers/collect';
-import { listReleases } from '../providers/jira';
+import { listEpics, listReleases } from '../providers/jira';
 import { forgeStore } from '../storage/forgeStore';
 import { assertKeyPart, Repository } from '../storage/repository';
 
@@ -53,13 +53,19 @@ function cloudIdOf(payload: ActionPayload, context?: ActionContext): string {
   return id;
 }
 
-/** Pick the release by name (case-insensitive); default to the first unreleased one. */
+/**
+ * Pick the release by name (case-insensitive); default to the first unreleased
+ * version. An epic key (e.g. "GL-40") selects epic mode.
+ */
 async function findRelease(projectKey: string, versionName?: string): Promise<{ release?: Release; available: string[] }> {
   const releases = await listReleases(userClient, projectKey);
   const available = releases.map((r) => r.name);
   if (!versionName) return { release: releases.find((r) => !r.released) ?? releases[0], available };
   const wanted = versionName.trim().toLowerCase();
-  return { release: releases.find((r) => r.name.toLowerCase() === wanted), available };
+  const version = releases.find((r) => r.name.toLowerCase() === wanted);
+  if (version || !/^[a-z][a-z0-9_]*-\d+$/.test(wanted)) return { release: version, available };
+  const epics = await listEpics(userClient, projectKey, 100);
+  return { release: epics.find((e) => e.epicKey?.toLowerCase() === wanted), available: [...available, ...epics.map((e) => e.epicKey!)] };
 }
 
 async function readiness(payload: ActionPayload, context?: ActionContext) {

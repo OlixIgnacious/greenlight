@@ -41,6 +41,8 @@ export async function refreshOutcomes(args: {
 
   const summary: RefreshSummary = { releases: byRelease.size, decisionsUpdated: 0, errors: [] };
   for (const [releaseId, list] of byRelease) {
+    // Epics have no release date or affects-version, so their outcomes stay pending.
+    if (releaseId.startsWith('epic-')) continue;
     try {
       const v = (await jiraGet(`/rest/api/3/version/${encodeURIComponent(releaseId)}`)) as JiraVersion;
       const release: Release = {

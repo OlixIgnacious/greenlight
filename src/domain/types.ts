@@ -8,6 +8,11 @@
 
 export type StatusCategory = 'todo' | 'inprogress' | 'done';
 
+/**
+ * What Greenlight checks: a Jira fix version, or an epic and its children
+ * (epic mode, S4). Epic ids are prefixed ("epic-10040") so they can never
+ * collide with version ids in app storage.
+ */
 export interface Release {
   id: string;
   projectKey: string;
@@ -15,6 +20,9 @@ export interface Release {
   releaseDate?: string;
   released: boolean;
   url?: string;
+  kind?: 'version' | 'epic';
+  /** Issue key of the epic, for epic mode. */
+  epicKey?: string;
 }
 
 export interface Link {

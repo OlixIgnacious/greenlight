@@ -4,7 +4,7 @@ import { evaluate } from '../src/domain/evaluate';
 import type { GraphResponse, ProviderClient } from '../src/providers/client';
 import { collectEvidence, NO_CODE_DATA_WARNING } from '../src/providers/collect';
 import { issueAri, loadDevArtifacts, mapEnvironment } from '../src/providers/graph';
-import { listReleases, loadReleaseItems, mapIssue } from '../src/providers/jira';
+import { listEpics, listReleases, loadReleaseItems, mapIssue, releaseJql } from '../src/providers/jira';
 import { NOW } from './fixtures';
 
 const SITE = 'https://example.atlassian.net';
@@ -231,5 +231,24 @@ describe('collectEvidence', () => {
     expect(bundle.workItems).toHaveLength(2);
     expect(bundle.capabilities.pullRequests).toBe(false);
     expect(bundle.warnings[0]).toContain('boom');
+  });
+});
+
+describe('Epic mode (S4)', () => {
+  it('lists open epics with prefixed ids so they never collide with version ids', async () => {
+    const client = fakeClient({
+      jira: { '/rest/api/3/search/jql': { issues: [{ id: '10040', key: 'GL-40', fields: { summary: 'Checkout v3' } }] } },
+    });
+    const epics = await listEpics(client, 'GL');
+    expect(epics).toEqual([
+      { id: 'epic-10040', projectKey: 'GL', name: 'GL-40 Checkout v3', released: false, kind: 'epic', epicKey: 'GL-40' },
+    ]);
+  });
+
+  it('loads an epic’s children by parent and a version’s items by fix version', () => {
+    expect(releaseJql({ id: 'epic-1', projectKey: 'GL', name: 'x', released: false, kind: 'epic', epicKey: 'GL-40' })).toBe(
+      'parent = GL-40 ORDER BY key ASC',
+    );
+    expect(releaseJql(release)).toBe('fixVersion = 10001 ORDER BY key ASC');
   });
 });

@@ -8,7 +8,7 @@ A Forge app for Jira, built for Atlassian Codegeist 2026 (Apps for Software Team
 
 ## What it does
 
-1. **Pick a release** (a Jira fix version) on the project's Greenlight page.
+1. **Pick a release** (a Jira fix version, or an open epic and its children) on the project's Greenlight page.
 2. **Greenlight collects the evidence**: work items, statuses and links from Jira; pull requests and deployments from the Teamwork Graph. Everything is read as the viewing user, so it respects their permissions.
 3. **Deterministic rules find the gaps** and produce a verdict: Red, Amber or Green. Every gap links to its source. AI never decides the verdict.
 4. **The evidence graph** shows blockers from other teams → work items → pull requests → deployments, with problem nodes ringed and labelled with the rule they broke.
@@ -53,6 +53,7 @@ Forge modules:
 - **Issue panel:** UI Kit. Shows the release verdict and the gaps for that issue.
 - **Project settings page:** UI Kit.
 - **Daily scheduled trigger:** re-checks outcomes.
+- **Rovo:** a bundled **Greenlight** agent and three read-only MCP tools (readiness, gaps, decision history) for Rovo agents and external MCP clients. See [docs/skill.md](docs/skill.md).
 
 No external network calls and no external AI: the app is eligible for Runs on Atlassian.
 
@@ -131,4 +132,3 @@ Design decisions and verified platform facts are logged in [docs/DECISIONS.md](d
 - PR→commit and deployment→commit links are not in GitHub for Atlassian data, so G3 compares deployment times with the PR's last update. Commit-level checking runs only when a data source provides those links.
 - The Teamwork Graph can only be read as a user, so failed-deployment outcome signals are added when someone views the release. The daily job uses Jira signals only.
 - G1 (requirement docs) is not collected yet.
-- The issue panel's "Open Greenlight" link opens the page on its default release.

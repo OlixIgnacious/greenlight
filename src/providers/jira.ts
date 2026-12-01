@@ -131,16 +131,41 @@ export async function listReleases(client: ProviderClient, projectKey: string): 
     .sort((a, b) => Number(a.released) - Number(b.released) || (b.releaseDate ?? '').localeCompare(a.releaseDate ?? ''));
 }
 
+/** Open epics in a project, most recently updated first (epic mode). */
+export async function listEpics(client: ProviderClient, projectKey: string, max = 50): Promise<Release[]> {
+  const jql = encodeURIComponent(
+    `project = "${projectKey}" AND issuetype = Epic AND statusCategory != Done ORDER BY updated DESC`,
+  );
+  const page = (await client.jiraGet(`/rest/api/3/search/jql?jql=${jql}&fields=summary&maxResults=${max}`)) as {
+    issues?: { id: string; key: string; fields?: { summary?: string } }[];
+  };
+  return (page.issues ?? []).map((i) => ({
+    id: `epic-${i.id}`,
+    projectKey,
+    name: `${i.key} ${i.fields?.summary ?? ''}`.trim(),
+    released: false,
+    kind: 'epic' as const,
+    epicKey: i.key,
+  }));
+}
+
+/** JQL for the work items in a release: by fix version, or the epic's children in epic mode. */
+export function releaseJql(release: Release): string {
+  return release.kind === 'epic' && release.epicKey
+    ? `parent = ${release.epicKey} ORDER BY key ASC`
+    : `fixVersion = ${release.id} ORDER BY key ASC`;
+}
+
 /**
- * Every work item whose fix version is the release, paging through Jira's
- * enhanced search (`nextPageToken`). `maxItems` guards against runaway releases.
+ * Every work item in the release, paging through Jira's enhanced search
+ * (`nextPageToken`). `maxItems` guards against runaway releases.
  */
 export async function loadReleaseItems(
   client: ProviderClient,
   release: Release,
   maxItems = 500,
 ): Promise<(WorkItem & { issueId: string })[]> {
-  const jql = encodeURIComponent(`fixVersion = ${release.id} ORDER BY key ASC`);
+  const jql = encodeURIComponent(releaseJql(release));
   const items: (WorkItem & { issueId: string })[] = [];
   let pageToken: string | undefined;
   do {

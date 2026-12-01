@@ -73,6 +73,7 @@ const App = () => {
       setState({
         status: 'ready',
         issueKey: issue.key,
+        projectKey,
         release,
         verdict: result.verdict,
         gaps: result.gaps.filter((g) => g.workItemKeys.includes(issue.key)),
@@ -133,13 +134,19 @@ const App = () => {
         </Stack>
       )}
 
-      {state.pageUrl && (
-        <Inline>
-          <Button appearance="link" onClick={() => router.navigate(state.pageUrl)}>
-            Open Greenlight
-          </Button>
-        </Inline>
-      )}
+      <Inline>
+        <Button
+          appearance="link"
+          onClick={() =>
+            // Opens the Greenlight project page on this release (deep link: /release/<id>).
+            router
+              .navigate({ target: 'module', moduleKey: 'greenlight-project-page', projectKey: state.projectKey, path: `/release/${state.release.id}` })
+              .catch(() => state.pageUrl && router.navigate(state.pageUrl))
+          }
+        >
+          Open {state.release.name} in Greenlight
+        </Button>
+      </Inline>
     </Stack>
   );
 };

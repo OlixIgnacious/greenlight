@@ -83,6 +83,20 @@ modules:
           type: string
           required: false
           description: Only return decisions for this fix version.
+  # Greenlight's own Rovo agent, built on the same read-only tools.
+  rovo:agent:
+    - key: greenlight-assistant
+      name: Greenlight
+      description: Tells you whether a Jira release or epic is safe to ship, why, and how past ship decisions turned out.
+      prompt: resource:agent-prompt;prompt.txt
+      conversationStarters:
+        - Is the next release safe to ship?
+        - What is blocking this release?
+        - How good are our ship decisions?
+      actions:
+        - get-release-readiness
+        - list-release-gaps
+        - get-decision-history
   scheduledTrigger:
     # Daily re-check of ship-decision outcomes (new bugs / incidents in Jira).
     - key: greenlight-outcomes
@@ -100,6 +114,8 @@ modules:
     - key: mcp-history
       handler: index.getDecisionHistory
 resources:
+  - key: agent-prompt
+    path: resources/agent
   # Custom UI (React + Vite), built into static/main/build by `npm run build`.
   - key: main
     path: static/main/build
@@ -126,3 +142,11 @@ app:
     memoryMB: 256
     architecture: arm64
   id: ari:cloud:ecosystem::app/6181f869-9fb9-4630-b63e-995ddecc0518
+  # Discovery metadata for Rovo (required for rovo:mcp apps from 5 Jan 2027).
+  rovo:
+    tag: glight
+    description: Release readiness verdicts, gaps and ship-decision history for Jira releases.
+    keywords:
+      - release-readiness
+      - ship-risk
+      - go-no-go

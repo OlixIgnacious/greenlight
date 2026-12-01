@@ -16,7 +16,7 @@ import type { Decision } from '../../../src/domain/decision';
 import { evaluate } from '../../../src/domain/evaluate';
 import type { EvidenceBundle, Release } from '../../../src/domain/types';
 import { collectEvidence } from '../../../src/providers/collect';
-import { listReleases } from '../../../src/providers/jira';
+import { listEpics, listReleases } from '../../../src/providers/jira';
 import type { StoredBaseline } from '../../../src/storage/repository';
 import { graphSignals } from '../../../src/services/signals';
 import { client, getReleaseState, refreshOutcomes, type ReleaseState } from './api';
@@ -47,19 +47,35 @@ export function App() {
   const [startError, setStartError] = useState<string | null>(null);
   const [tab, setTab] = useState<'readiness' | 'history'>('readiness');
 
+  const [history, setHistory] = useState<Awaited<ReturnType<typeof view.createHistory>> | null>(null);
+
   useEffect(() => {
     (async () => {
       const context = await view.getContext();
       const projectKey = (context.extension as { project?: { key?: string } })?.project?.key;
       if (!projectKey) throw new Error('Open Greenlight from a Jira project.');
       setCtx({ cloudId: context.cloudId!, projectKey });
-      const list = await listReleases(client, projectKey);
+      // Versions first, then open epics (epic mode). Epics are optional: a failure there never blocks the page.
+      const [versions, epics] = await Promise.all([
+        listReleases(client, projectKey),
+        listEpics(client, projectKey).catch(() => [] as Release[]),
+      ]);
+      const list = [...versions, ...epics];
       setReleases(list);
-      setReleaseId(list[0]?.id ?? null);
+      // Deep link: /release/<id> under the app URL (used by the issue panel's "Open Greenlight").
+      const h = await view.createHistory().catch(() => null);
+      setHistory(h);
+      const linked = h?.location.pathname.match(/\/release\/([A-Za-z0-9_-]+)/)?.[1];
+      setReleaseId(list.find((r) => r.id === linked)?.id ?? list[0]?.id ?? null);
     })().catch((e) => setStartError(message(e)));
   }, []);
 
   const release = releases?.find((r) => r.id === releaseId);
+
+  const selectRelease = (id: string) => {
+    setReleaseId(id);
+    history?.replace(`/release/${id}`);
+  };
 
   const run = useCallback(
     async (force: boolean) => {
@@ -126,7 +142,7 @@ export function App() {
   if (releases.length === 0) {
     return (
       <div className="page empty">
-        <h2>No releases in this project</h2>
+        <h2>No releases or open epics in this project</h2>
         <p className="muted">
           Greenlight checks Jira releases (fix versions). Create a version on this project's Releases page and add work items to it.
         </p>
@@ -141,13 +157,28 @@ export function App() {
         <div className="row">
           <label className="row small">
             Release
-            <select value={releaseId ?? ''} onChange={(e) => setReleaseId(e.target.value)}>
-              {releases.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                  {r.released ? ' (released)' : ''}
-                </option>
-              ))}
+            <select value={releaseId ?? ''} onChange={(e) => selectRelease(e.target.value)}>
+              <optgroup label="Releases">
+                {releases
+                  .filter((r) => r.kind !== 'epic')
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                      {r.released ? ' (released)' : ''}
+                    </option>
+                  ))}
+              </optgroup>
+              {releases.some((r) => r.kind === 'epic') && (
+                <optgroup label="Epics">
+                  {releases
+                    .filter((r) => r.kind === 'epic')
+                    .map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name.length > 50 ? `${r.name.slice(0, 49)}…` : r.name}
+                      </option>
+                    ))}
+                </optgroup>
+              )}
             </select>
           </label>
           <button className="button" onClick={refresh} disabled={refreshing || load.status === 'loading'}>

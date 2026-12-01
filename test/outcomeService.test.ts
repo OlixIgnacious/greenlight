@@ -103,3 +103,24 @@ describe('refreshOutcomes', () => {
     expect(summary.errors).toEqual(['Release 404: not found']);
   });
 });
+
+describe('refreshOutcomes and epics', () => {
+  it('leaves epic decisions pending without calling Jira for a version', async () => {
+    const repo = new Repository(new MemoryStore());
+    await repo.saveDecision(goDecision('epic-10040'));
+    const calls: string[] = [];
+    const summary = await refreshOutcomes({
+      repo,
+      jiraGet: async (p) => {
+        calls.push(p);
+        throw new Error('should not be called');
+      },
+      decisions: await repo.listProjectDecisions('GL'),
+      settingsFor: async () => DEFAULT_CONFIG,
+      now: NOW,
+    });
+    expect(calls).toEqual([]);
+    expect(summary.errors).toEqual([]);
+    expect((await repo.listProjectDecisions('GL'))[0]!.outcome.status).toBe('pending');
+  });
+});

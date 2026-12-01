@@ -2,6 +2,13 @@
 
 Resolved [VERIFY] items and design choices (requirements §17.6). Newest first.
 
+## 2026-12-01 (optional items): Rovo agent, app.rovo metadata, deep links, epic mode
+
+- **Bundled `rovo:agent` "Greenlight"** on the same three read-only actions. Its prompt lives in `resources/agent/prompt.txt`. Verified on the demo site: asked about epic PLAT-2 it answered AMBER with the same 6 stale items the page shows (`docs/rovo-agent-epic.jpg`).
+- **`app.rovo` metadata** added now (tag `glight`, description, keywords), ahead of the 5 Jan 2027 requirement for `rovo:mcp` apps.
+- **Deep links:** the project page uses `view.createHistory()`. Choosing a release writes `/release/<id>` under the app URL, and on load that path selects the release. The issue panel opens its release with `router.navigate({ target: 'module', moduleKey: 'greenlight-project-page', projectKey, path })`. Verified: GL-21 → `.../release/10003` opened on 2.4.0.
+- **Epic mode (S4):** open epics appear in the picker under "Epics". An epic's items are its children (`parent = KEY`). Epic ids are stored as `epic-<issueId>`, because version ids and issue ids are separate number spaces and can collide (KAN-1 and the KAN test version are both 10000). Decisions on epics stay pending, since epics have no release date or affects version. MCP tools accept an epic key as the release name.
+
 ## 2026-12-01 (later still): MCP tools for Rovo and external agents
 
 - **Three read-only tools** in one `rovo:mcp` module: `get-release-readiness`, `list-release-gaps`, `get-decision-history` (all `actionVerb: GET`). Recording decisions is not exposed: writes stay in the UI behind an explicit human action.
