@@ -111,7 +111,7 @@ const App = () => {
       const release = { id: v.id, projectKey, name: v.name, released: !!v.released, releaseDate: v.releaseDate };
       const releaseState = await invoke('getReleaseState', { projectKey, releaseId: release.id });
       const now = new Date().toISOString();
-      const bundle = await collectEvidence(client, { cloudId: ctx.cloudId, release, config: releaseState.settings, now, touches: releaseState.touches });
+      const bundle = await collectEvidence(client, { cloudId: ctx.cloudId, release, config: releaseState.settings, now, touches: releaseState.touches, siteUrl: ctx.siteUrl });
       const result = evaluate({ ...bundle, baseline: releaseState.baseline || undefined }, releaseState.settings, now);
       const ids = appIds(ctx.localId);
       setState({

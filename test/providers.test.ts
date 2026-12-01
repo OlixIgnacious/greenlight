@@ -111,6 +111,24 @@ describe('Jira provider', () => {
     ]);
   });
 
+  it('builds browsable links from the site URL when Forge returns gateway "self" URLs', () => {
+    // Through requestJira / asUser, `self` points at the API gateway, which a browser cannot open.
+    const gateway = `https://api.atlassian.com/ex/jira/${CLOUD}`;
+    const raw = jiraIssue('GL-19', '119', {
+      issuelinks: [{ type: { name: 'Blocks' }, inwardIssue: { key: 'PAY-1', fields: { status: { statusCategory: { key: 'new' } } } } }],
+    });
+    const viaGateway = { ...raw, self: `${gateway}/rest/api/3/issue/119` };
+
+    const withSite = mapIssue(viaGateway as never, `${SITE}/`);
+    expect(withSite.url).toBe(`${SITE}/browse/GL-19`);
+    expect(withSite.links[0]!.otherUrl).toBe(`${SITE}/browse/PAY-1`);
+
+    // Without a site URL there is no link at all, rather than a broken gateway link.
+    const withoutSite = mapIssue(viaGateway as never);
+    expect(withoutSite.url).toBeUndefined();
+    expect(withoutSite.links[0]!.otherUrl).toBeUndefined();
+  });
+
   it('lists non-archived releases, unreleased first', async () => {
     const client = fakeClient({
       jira: {

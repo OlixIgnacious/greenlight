@@ -20,16 +20,22 @@ export interface CollectOptions {
   baseline?: Baseline;
   /** Greenlight's own writes per issue key, so they don't reset staleness (see domain/touches.ts). */
   touches?: Record<string, OwnTouch>;
+  /**
+   * The site's browser URL (e.g. "https://x.atlassian.net"), used to build
+   * links to issues and Confluence pages. Forge API responses carry gateway
+   * URLs that do not open in a browser, so callers should always pass this.
+   */
+  siteUrl?: string;
 }
 
 export const NO_CODE_DATA_WARNING =
   'No pull requests or deployments are linked to any work item in this release. If GitHub, Bitbucket or GitLab is not connected to Jira, connect it to enable the code checks (G2–G4). Showing Jira checks only.';
 
 export async function collectEvidence(client: ProviderClient, options: CollectOptions): Promise<EvidenceBundle> {
-  const { cloudId, release, config, now, baseline, touches } = options;
+  const { cloudId, release, config, now, baseline, touches, siteUrl } = options;
 
   // Jira is required: if this fails, the caller shows an error state.
-  const items = applyOwnTouches(await loadReleaseItems(client, release), touches);
+  const items = applyOwnTouches(await loadReleaseItems(client, release, MAX_RELEASE_ITEMS, siteUrl), touches);
   const truncation = items.length >= MAX_RELEASE_ITEMS ? await truncationWarning(client, release) : undefined;
 
   const [dev, requirements] = await Promise.all([
@@ -39,7 +45,7 @@ export async function collectEvidence(client: ProviderClient, options: CollectOp
       items.map((i) => ({ key: i.key, issueId: i.issueId })),
       config,
     ),
-    loadRequirementDocs(client, release, items, config),
+    loadRequirementDocs(client, release, items, config, siteUrl),
   ]);
   const warnings = [...(truncation ? [truncation] : []), ...dev.warnings];
 

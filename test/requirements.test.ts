@@ -116,6 +116,13 @@ describe('Confluence as an optional extra source', () => {
     expect(await loadRequirementDocs(c, version, [], DEFAULT_CONFIG)).toEqual({ ok: true, docs: [], sources: ['jira'] });
   });
 
+  it('links Confluence pages on the site, not on the API gateway Forge reports', async () => {
+    const viaGateway = { ...confluenceResult, _links: { base: 'https://api.atlassian.com/ex/confluence/cloud-1/wiki' } };
+    const c = { ...client({}), confluenceGet: async () => viaGateway };
+    const withSite = await loadRequirementDocs(c, version, [], DEFAULT_CONFIG, 'https://x.atlassian.net');
+    expect(withSite.docs[0]!.url).toBe('https://x.atlassian.net/wiki/spaces/GLR/pages/1001/Saved+cards');
+  });
+
   it('uses Confluence alone when related work cannot be read', async () => {
     const c = { ...client({}), confluenceGet: async () => confluenceResult };
     const r = await loadRequirementDocs(c, version, [], DEFAULT_CONFIG);

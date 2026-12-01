@@ -19,6 +19,7 @@
 import type { RuleConfig } from '../domain/config';
 import type { Release, RequirementDoc, WorkItem } from '../domain/types';
 import type { ProviderClient } from './client';
+import { normalizeSiteUrl } from './jira';
 
 interface RelatedWork {
   relatedWorkId?: string;
@@ -95,12 +96,16 @@ async function relatedWorkDocs(client: ProviderClient, release: Release, config:
   }
 }
 
-async function confluenceDocs(client: ProviderClient, release: Release, config: RuleConfig): Promise<RequirementDoc[] | null> {
+async function confluenceDocs(client: ProviderClient, release: Release, config: RuleConfig, siteUrl?: string): Promise<RequirementDoc[] | null> {
   if (!client.confluenceGet) return null;
   const cql = `type = page AND label = "${categoryLabel(config.requirementLabel)}" AND label = "${releaseLabel(release.name)}"`;
   try {
     const res = (await client.confluenceGet(`/wiki/rest/api/search?cql=${encodeURIComponent(cql)}&limit=50`)) as ConfluenceSearch;
-    const base = res._links?.base ?? '';
+    // Through Forge, `_links.base` can be the API gateway, which a browser cannot open:
+    // prefer the site's own URL ("https://x.atlassian.net" + "/wiki").
+    const site = normalizeSiteUrl(siteUrl);
+    const reported = res._links?.base ?? '';
+    const base = site ? `${site}/wiki` : reported;
     return (res.results ?? [])
       .filter((r) => r.content?.id)
       .map((r) => ({
@@ -120,12 +125,13 @@ export async function loadRequirementDocs(
   release: Release,
   items: WorkItem[],
   config: RuleConfig,
+  siteUrl?: string,
 ): Promise<RequirementDocsResult> {
   if (release.kind === 'epic') return { ok: false, docs: [] };
 
   const [fromJira, fromConfluence] = await Promise.all([
     relatedWorkDocs(client, release, config),
-    confluenceDocs(client, release, config),
+    confluenceDocs(client, release, config, siteUrl),
   ]);
   if (fromJira === null && fromConfluence === null) return { ok: false, docs: [] };
   const sources = [...(fromJira ? (['jira'] as const) : []), ...(fromConfluence ? (['confluence'] as const) : [])];

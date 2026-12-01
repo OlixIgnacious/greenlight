@@ -63,11 +63,29 @@ export function mapStatusCategory(key: string | undefined): StatusCategory {
   return 'todo';
 }
 
-/** "https://x.atlassian.net/rest/api/3/issue/10000" -> "https://x.atlassian.net". */
+/**
+ * "https://x.atlassian.net/rest/api/3/issue/10000" -> "https://x.atlassian.net".
+ *
+ * Requests made through Forge (requestJira, asUser/asApp) go via the API
+ * gateway, so `self` is "https://api.atlassian.com/ex/jira/{cloudId}/rest/...".
+ * Browse links built on that host do not open in a browser, so gateway URLs
+ * give undefined and callers should pass the real site URL instead.
+ */
 export function siteBaseFromSelf(self: string | undefined): string | undefined {
-  if (!self) return undefined;
+  if (!self || isGatewayUrl(self)) return undefined;
   const index = self.indexOf('/rest/');
   return index > 0 ? self.slice(0, index) : undefined;
+}
+
+/** True for Atlassian API gateway URLs (api.atlassian.com/ex/...), which are not browsable. */
+export function isGatewayUrl(url: string): boolean {
+  return /^https?:\/\/api\.atlassian\.com\//i.test(url);
+}
+
+/** "https://x.atlassian.net/" -> "https://x.atlassian.net"; gateway or empty values give undefined. */
+export function normalizeSiteUrl(url: string | undefined): string | undefined {
+  if (!url || isGatewayUrl(url)) return undefined;
+  return url.replace(/\/+$/, '');
 }
 
 /**
@@ -94,9 +112,9 @@ export function mapLinks(links: JiraIssueLink[] | undefined, siteBase: string | 
   return result;
 }
 
-export function mapIssue(issue: JiraIssue): WorkItem & { issueId: string } {
+export function mapIssue(issue: JiraIssue, siteUrl?: string): WorkItem & { issueId: string } {
   const f = issue.fields;
-  const siteBase = siteBaseFromSelf(issue.self);
+  const siteBase = normalizeSiteUrl(siteUrl) ?? siteBaseFromSelf(issue.self);
   return {
     issueId: issue.id,
     key: issue.key,
@@ -167,6 +185,7 @@ export async function loadReleaseItems(
   client: ProviderClient,
   release: Release,
   maxItems = MAX_RELEASE_ITEMS,
+  siteUrl?: string,
 ): Promise<(WorkItem & { issueId: string })[]> {
   const jql = encodeURIComponent(releaseJql(release));
   const items: (WorkItem & { issueId: string })[] = [];
@@ -176,7 +195,7 @@ export async function loadReleaseItems(
     const page = (await client.jiraGet(
       `/rest/api/3/search/jql?jql=${jql}&fields=${ISSUE_FIELDS}&maxResults=100${tokenParam}`,
     )) as { issues?: JiraIssue[]; nextPageToken?: string; isLast?: boolean };
-    for (const issue of page.issues ?? []) items.push(mapIssue(issue));
+    for (const issue of page.issues ?? []) items.push(mapIssue(issue, siteUrl));
     pageToken = page.isLast === false || page.nextPageToken ? page.nextPageToken : undefined;
   } while (pageToken && items.length < maxItems);
   return items;

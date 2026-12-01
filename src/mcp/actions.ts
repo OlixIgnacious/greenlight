@@ -17,7 +17,7 @@ import type { Evaluation, EvidenceBundle, Release, Severity } from '../domain/ty
 import type { GraphResponse, ProviderClient } from '../providers/client';
 import { collectEvidence } from '../providers/collect';
 import { listEpics, listReleases } from '../providers/jira';
-import { forgeStore } from '../storage/forgeStore';
+import { forgeStore, siteBase } from '../storage/forgeStore';
 import { assertKeyPart, Repository } from '../storage/repository';
 
 const repo = new Repository(forgeStore);
@@ -92,6 +92,7 @@ async function readiness(payload: ActionPayload, context?: ActionContext) {
     now,
     baseline: baseline ?? undefined,
     touches,
+    siteUrl: await siteBase('user'),
   });
   return { projectKey, release, bundle, evaluation: evaluate(bundle, settings, now) };
 }
