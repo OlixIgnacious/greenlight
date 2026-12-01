@@ -11,6 +11,7 @@ import React, { useMemo, useState } from 'react';
 import type { EvidenceBundle, Gap } from '../../../src/domain/types';
 import { clip, count, RULE_TITLES, SEVERITY_TEXT } from './format';
 import { buildGraph, type GraphNode } from './graphModel';
+import { ExternalLink } from './ExternalLink';
 
 const COL_W = 250;
 const NODE_W = 214;
@@ -154,9 +155,9 @@ export function EvidenceGraph({ bundle, gaps }: { bundle: EvidenceBundle; gaps: 
                   {selected.label} · {selected.sublabel}
                 </strong>
                 {selected.url && (
-                  <a href={selected.url} target="_blank" rel="noreferrer">
+                  <ExternalLink href={selected.url}>
                     Open source ↗
-                  </a>
+                  </ExternalLink>
                 )}
               </div>
               {selectedGaps.length === 0 ? (
@@ -203,9 +204,9 @@ function EvidenceList({ bundle, gaps }: { bundle: EvidenceBundle; gaps: Gap[] })
             <tr key={item.key}>
               <td>
                 {item.url ? (
-                  <a href={item.url} target="_blank" rel="noreferrer">
+                  <ExternalLink href={item.url}>
                     {item.key}
-                  </a>
+                  </ExternalLink>
                 ) : (
                   item.key
                 )}{' '}
@@ -217,9 +218,9 @@ function EvidenceList({ bundle, gaps }: { bundle: EvidenceBundle; gaps: Gap[] })
                   ? '—'
                   : prs.map((p) => (
                       <div key={p.id}>
-                        <a href={p.url} target="_blank" rel="noreferrer">
+                        <ExternalLink href={p.url}>
                           {p.displayId ?? p.title}
-                        </a>{' '}
+                        </ExternalLink>{' '}
                         ({p.state})
                       </div>
                     ))}

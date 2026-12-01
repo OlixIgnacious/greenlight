@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import type { EvidenceBundle, Evaluation, Gap, Severity } from '../../../src/domain/types';
 import { count, groupByRule, percent, RULE_TITLES, SEVERITY_TEXT, VERDICT_TEXT } from './format';
+import { ExternalLink } from './ExternalLink';
 
 export function VerdictBanner({ evaluation }: { evaluation: Evaluation }) {
   const { level, reasons, counts } = evaluation.verdict;
@@ -164,9 +165,9 @@ export function GapList({ evaluation, actions }: { evaluation: Evaluation; actio
                           <span className="ok">
                             Fix ticket{' '}
                             {fixes[gap.id]!.url ? (
-                              <a href={fixes[gap.id]!.url} target="_blank" rel="noreferrer">
+                              <ExternalLink href={fixes[gap.id]!.url!}>
                                 {fixes[gap.id]!.key} ↗
-                              </a>
+                              </ExternalLink>
                             ) : (
                               fixes[gap.id]!.key
                             )}
@@ -182,9 +183,9 @@ export function GapList({ evaluation, actions }: { evaluation: Evaluation; actio
                     <div className="row small">
                       {gap.evidence.map((ref) =>
                         ref.url ? (
-                          <a key={`${ref.type}:${ref.id}`} href={ref.url} target="_blank" rel="noreferrer">
+                          <ExternalLink key={`${ref.type}:${ref.id}`} href={ref.url}>
                             {ref.label} ↗
-                          </a>
+                          </ExternalLink>
                         ) : (
                           <span key={`${ref.type}:${ref.id}`}>{ref.label}</span>
                         ),

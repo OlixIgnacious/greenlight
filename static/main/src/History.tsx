@@ -7,6 +7,7 @@ import { DECISION_LABELS, type Decision, type Signal } from '../../../src/domain
 import type { CalibrationRow } from '../../../src/domain/outcome';
 import { getHistory, refreshOutcomes, userName, type History as HistoryData } from './api';
 import { count, percent, shortTime, VERDICT_TEXT } from './format';
+import { ExternalLink } from './ExternalLink';
 
 const OUTCOME_TEXT = { pending: 'Pending', good: 'Good', bad: 'Bad' } as const;
 const SIGNAL_TEXT: Record<Signal['type'], string> = {
@@ -55,9 +56,9 @@ function OutcomeCell({ d }: { d: Decision }) {
             <li key={`${s.type}:${s.ref}`}>
               {SIGNAL_TEXT[s.type]}:{' '}
               {s.url ? (
-                <a href={s.url} target="_blank" rel="noreferrer">
+                <ExternalLink href={s.url}>
                   {s.type.startsWith('deploy') || s.type === 'rollback' ? 'deployment' : s.ref} ↗
-                </a>
+                </ExternalLink>
               ) : (
                 s.ref
               )}
