@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🟢 Greenlight
+<img src="marketplace/assets/logo-144.png" alt="Greenlight logo" width="96" height="96">
+
+# Greenlight
 
 **Is this release safe to ship?**
 
@@ -36,6 +38,7 @@ Greenlight answers that question from connected context across Jira, the Atlassi
 - [Demo data](#demo-data)
 - [Development and testing](#development-and-testing)
 - [Project structure](#project-structure)
+- [Marketplace listing](#marketplace-listing)
 - [Known limitations](#known-limitations)
 - [Roadmap](#roadmap)
 
@@ -339,8 +342,36 @@ greenlight/
 ├── resources/agent/      Rovo agent prompt
 ├── scripts/              seed scripts and the check-ship CI gate
 ├── test/                 Vitest suites
-└── docs/                 DECISIONS, E2E, GRAPH_QUERIES, skill.md, screenshots
+├── docs/                 DECISIONS, E2E, GRAPH_QUERIES, skill.md, screenshots
+└── marketplace/          listing copy, legal pages, privacy answers, logo, banner, highlight images
 ```
+
+## Marketplace listing
+
+The material for an Atlassian Marketplace listing is in [`marketplace/`](marketplace/):
+
+| File | Contents |
+|---|---|
+| [listing.md](marketplace/listing.md) | Name, tagline, summary, three highlights, description, screenshot captions, links, and a pre-submission checklist |
+| [privacy-policy.md](marketplace/privacy-policy.md) | What the app reads, stores and writes, where data lives, and user rights |
+| [eula.md](marketplace/eula.md) | End user terms (a template; have it reviewed before you publish) |
+| [support.md](marketplace/support.md) | Support contact, what to include, common questions |
+| [security-privacy.md](marketplace/security-privacy.md) | Answers for the Marketplace Privacy & Security tab |
+| [assets/](marketplace/assets/) | 144×144 logo, 1120×548 banner, highlight images at 1840×900 and 580×330, extra screenshots |
+
+![Marketplace banner](marketplace/assets/banner-1120x548.png)
+
+The images are generated from SVG sources and cropped screenshots by `python3 marketplace/assets/src/build_images.py` (it needs `rsvg-convert` and Pillow).
+
+**Not yet listed.** Before you submit:
+- fill in the vendor and contact placeholders
+- host the legal pages publicly
+- deploy to production
+- move to stable Forge packages
+- add personal data reporting for stored account ids
+- confirm with Atlassian that Teamwork Graph (Preview) apps can be listed
+
+The full checklist is at the end of [listing.md](marketplace/listing.md#before-you-submit).
 
 ## Known limitations
 
