@@ -33,7 +33,7 @@ export function evaluate(bundle: EvidenceBundle, config: RuleConfig, now: string
   const gaps: Gap[] = [];
 
   if (caps.requirementDocs) gaps.push(...ruleG1(bundle));
-  else skippedRules.push({ ruleId: 'G1', reason: 'Requirement docs are not available.' });
+  else skippedRules.push({ ruleId: 'G1', reason: 'Requirement pages are not available for this release (epic mode, or the release’s related work could not be read).' });
 
   if (caps.pullRequests) {
     gaps.push(...ruleG2(bundle, config), ...ruleG2b(bundle, config, now), ...ruleG4(bundle));

@@ -27,6 +27,7 @@ All tools are **read-only** and run **as the calling user**, so results respect 
 
 - `verdict` is `RED` (at least one blocker), `AMBER` (warnings at or above the project's threshold, or scope changed after the freeze) or `GREEN`. It comes from rules, not AI: report it as-is and don't soften or override it.
 - Each gap has a `rule` id:
+  - **G1:** requirement page that no work item in the release links to
   - **G2:** done item without code
   - **G3:** merged code not in production
   - **G4:** done item with an open or declined PR

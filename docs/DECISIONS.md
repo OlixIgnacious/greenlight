@@ -2,6 +2,14 @@
 
 Resolved [VERIFY] items and design choices (requirements §17.6). Newest first.
 
+## 2026-12-01 (G1): requirement pages without a work item
+
+- **Jira-only source, no Confluence install.** A release's requirement pages are its **Related work** links (Releases → version → Related work) whose category matches the "Requirements category" setting (the old `requirementLabel`, default "requirements"). Coverage = a release work item links to the page with an issue web link (remote link). Matching uses the Confluence page id when the URL has one (`/pages/<id>` or `pageId=`), else the normalised URL.
+- Why not Confluence labels: that needs the app installed in Confluence plus Confluence scopes, and a second product install for judges. Related work is the release's own, explicit list of what it promises.
+- G1 is skipped (and listed under "checks that could not run") in epic mode, or when related work can't be read. A release with no requirement links runs G1 with nothing to check, and the metric shows n/a.
+- One remote-link call per release item, 6 at a time.
+- Demo: `scripts/seed-requirements.mjs` creates Confluence space GLREQ with 4 requirement pages, attaches them to 2.3.0/2.4.0 as Requirements related work, and links them from the implementing issues. "REQ: Buy now, pay later" is deliberately unlinked, so 2.4.0 gets a G1 blocker (4 blockers; requirements covered 67%) while 2.3.0 stays Green at 100%.
+
 ## 2026-12-01 (optional items): Rovo agent, app.rovo metadata, deep links, epic mode
 
 - **Bundled `rovo:agent` "Greenlight"** on the same three read-only actions. Its prompt lives in `resources/agent/prompt.txt`. Verified on the demo site: asked about epic PLAT-2 it answered AMBER with the same 6 stale items the page shows (`docs/rovo-agent-epic.jpg`).

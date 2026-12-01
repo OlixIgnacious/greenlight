@@ -8,6 +8,7 @@ import type { Baseline, EvidenceBundle, Release } from '../domain/types';
 import type { ProviderClient } from './client';
 import { loadDevArtifacts } from './graph';
 import { loadReleaseItems } from './jira';
+import { loadRequirementDocs } from './requirements';
 
 export interface CollectOptions {
   cloudId: string;
@@ -27,13 +28,16 @@ export async function collectEvidence(client: ProviderClient, options: CollectOp
   // Jira is required: if this fails, the caller shows an error state.
   const items = await loadReleaseItems(client, release);
 
-  const dev = await loadDevArtifacts(
-    client,
-    cloudId,
-    items.map((i) => ({ key: i.key, issueId: i.issueId })),
-    config,
-  );
-  const warnings = [...dev.warnings];
+  const [dev, requirements] = await Promise.all([
+    loadDevArtifacts(
+      client,
+      cloudId,
+      items.map((i) => ({ key: i.key, issueId: i.issueId })),
+      config,
+    ),
+    loadRequirementDocs(client, release, items, config),
+  ]);
+  const warnings = [...dev.warnings, ...(requirements.warning ? [requirements.warning] : [])];
 
   // Jira-only mode (M9): when a release has work but the graph knows of no
   // code at all for it, the most likely cause is that no code tool is
@@ -48,15 +52,15 @@ export async function collectEvidence(client: ProviderClient, options: CollectOp
     workItems: items.map(({ issueId: _issueId, ...item }) => item),
     pullRequests: codeAvailable ? dev.pullRequests : [],
     deployments: codeAvailable ? dev.deployments : [],
-    requirementDocs: [],
+    requirementDocs: requirements.docs,
     baseline,
     capabilities: {
       pullRequests: codeAvailable,
       deployments: codeAvailable,
       // GitHub for Atlassian data has no PR/deployment -> commit links (see docs/DECISIONS.md).
       commits: false,
-      // G1 is should-have (S5); requirement docs are not collected yet.
-      requirementDocs: false,
+      // G1: requirement pages from the release's related work (false in epic mode or on API failure).
+      requirementDocs: requirements.ok,
     },
     collectedAt: now,
     source: codeAvailable ? 'mixed' : 'jira-rest',

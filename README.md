@@ -22,7 +22,7 @@ A Forge app for Jira, built for Atlassian Codegeist 2026 (Apps for Software Team
 
 | ID | Rule | Severity |
 |----|------|----------|
-| G1 | Requirement page with no work item in the release (optional, needs requirement docs) | Blocker |
+| G1 | Requirement page (a release "Related work" link in the Requirements category) that no work item in the release links to | Blocker |
 | G2 | Done story, task or bug with no linked pull request | Warning |
 | G2b | In-progress item with no pull request for longer than the stale limit | Info |
 | G3 | Merged pull request not in a successful production deployment | Blocker |
@@ -44,6 +44,7 @@ All thresholds are editable per project in **Space settings → Apps → Greenli
 | Data | Source |
 |------|--------|
 | Releases, work items, statuses, links, changelog | Jira REST (as the user) |
+| Requirement pages | The release's "Related work" links in the Requirements category, matched to issue web links (Jira REST) |
 | Pull requests and deployments per work item | Teamwork Graph, one persisted Cypher query for the whole release (as the user) |
 | Decisions, scope freezes, settings | Forge key-value storage (ids, keys and reasons only, no issue content) |
 | Outcome signals | Jira bugs and incidents (daily scheduled job, as the app) plus failed deployments seen by users (the graph is user-only) |
@@ -100,6 +101,7 @@ The demo data is seeded into a real site. The app code itself is generic, with n
 cp .env.example .env              # your site, email and Atlassian API token (never committed)
 node scripts/seed-jira.mjs        # projects GL + PAY, versions 2.0.0 to 2.4.0, 35 issues
 node scripts/seed-github.mjs      # branches, PRs and production deployments in the demo repo
+node scripts/seed-requirements.mjs # Confluence requirement pages as release "Related work" (G1)
 ```
 
 Then, in the **development** install, open GL **Space settings → Apps → Greenlight → Load demo history**. This writes labelled past decisions for 2.0.0–2.2.0 and a scope freeze for 2.4.0. It refuses to run in any other environment, every seeded record shows a "Seeded demo data" label, and the outcomes are computed from real Jira data rather than seeded.
@@ -107,6 +109,7 @@ Then, in the **development** install, open GL **Space settings → Apps → Gree
 Expected results:
 - **2.3.0 is Green.**
 - **2.4.0 is Red**, with:
+  - a requirement page no work item implements
   - merged code not deployed
   - a blocker from the PAY team
   - scope creep after the freeze
@@ -131,4 +134,4 @@ Design decisions and verified platform facts are logged in [docs/DECISIONS.md](d
 
 - PR→commit and deployment→commit links are not in GitHub for Atlassian data, so G3 compares deployment times with the PR's last update. Commit-level checking runs only when a data source provides those links.
 - The Teamwork Graph can only be read as a user, so failed-deployment outcome signals are added when someone views the release. The daily job uses Jira signals only.
-- G1 (requirement docs) is not collected yet.
+- G1 runs for versions only. Epics have no related work.
