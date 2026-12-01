@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="548" viewBox="0 0 1120 548">
+  <!-- Greenlight Marketplace banner (1120 x 548). -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0F2A3F"/>
+      <stop offset="1" stop-color="#06131E"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#3DDC84" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#3DDC84" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="1120" height="548" fill="url(#bg)"/>
+
+  <!-- left: signal mark -->
+  <g transform="translate(70 104)">
+    <rect x="0" y="0" width="120" height="300" rx="60" fill="#1C3A52"/>
+    <circle cx="60" cy="68" r="34" fill="#E5484D" opacity="0.3"/>
+    <circle cx="60" cy="150" r="34" fill="#F5A524" opacity="0.3"/>
+    <circle cx="60" cy="232" r="80" fill="url(#glow)"/>
+    <circle cx="60" cy="232" r="40" fill="#22C55E"/>
+    <path d="M41 233 L55 247 L80 219" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- text -->
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#FFFFFF">
+    <text x="240" y="196" font-size="72" font-weight="700" letter-spacing="-1">Greenlight</text>
+    <text x="242" y="252" font-size="32" fill="#B9D3E6">Is this release safe to ship?</text>
+    <text x="242" y="300" font-size="21" fill="#86A7BF">Red, Amber or Green from Jira, code and requirements.</text>
+    <text x="242" y="330" font-size="21" fill="#86A7BF">Record the call. See if it was right.</text>
+  </g>
+
+  <!-- loop pills -->
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="17" font-weight="600" text-anchor="middle">
+    <rect x="242" y="374" width="112" height="38" rx="19" fill="#1C3A52"/>
+    <text x="298" y="399" fill="#D6E6F2">Evidence</text>
+    <text x="370" y="399" fill="#4F7391">→</text>
+    <rect x="386" y="374" width="104" height="38" rx="19" fill="#1C3A52"/>
+    <text x="438" y="399" fill="#D6E6F2">Verdict</text>
+    <text x="506" y="399" fill="#4F7391">→</text>
+    <rect x="522" y="374" width="114" height="38" rx="19" fill="#1C3A52"/>
+    <text x="579" y="399" fill="#D6E6F2">Decision</text>
+    <text x="652" y="399" fill="#4F7391">→</text>
+    <rect x="668" y="374" width="112" height="38" rx="19" fill="#1C3A52"/>
+    <text x="724" y="399" fill="#D6E6F2">Outcome</text>
+  </g>
+
+  <!-- right: verdict card -->
+  <g transform="translate(830 92)" filter="url(#shadow)" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+    <rect width="236" height="320" rx="18" fill="#FFFFFF"/>
+    <text x="22" y="40" font-size="15" fill="#5E6C84">Release 2.4.0</text>
+    <rect x="22" y="56" width="74" height="28" rx="5" fill="#E5484D"/>
+    <text x="59" y="76" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">RED</text>
+    <text x="106" y="76" font-size="15" fill="#172B4D">Not safe to ship</text>
+    <line x1="22" y1="102" x2="214" y2="102" stroke="#EBECF0"/>
+    <g font-size="13" fill="#172B4D">
+      <rect x="22" y="118" width="58" height="20" rx="4" fill="#FFEBE6"/>
+      <text x="51" y="132" fill="#AE2E24" font-weight="700" text-anchor="middle">G3</text>
+      <text x="90" y="132">Merged, not deployed</text>
+      <rect x="22" y="150" width="58" height="20" rx="4" fill="#FFEBE6"/>
+      <text x="51" y="164" fill="#AE2E24" font-weight="700" text-anchor="middle">G5</text>
+      <text x="90" y="164">Other team's blocker</text>
+      <rect x="22" y="182" width="58" height="20" rx="4" fill="#FFF7D6"/>
+      <text x="51" y="196" fill="#A54800" font-weight="700" text-anchor="middle">G2</text>
+      <text x="90" y="196">Done without code</text>
+    </g>
+    <line x1="22" y1="222" x2="214" y2="222" stroke="#EBECF0"/>
+    <text x="22" y="250" font-size="13" fill="#5E6C84">Decision</text>
+    <rect x="22" y="262" width="96" height="34" rx="6" fill="#172B4D"/>
+    <text x="70" y="284" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">No-go</text>
+    <text x="128" y="284" font-size="13" fill="#22A06B" font-weight="600">✓ was right</text>
+  </g>
+</svg>
