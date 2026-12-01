@@ -94,6 +94,7 @@ export function App() {
               release,
               config: state.settings,
               now: new Date().toISOString(),
+              touches: state.touches,
             });
         if (!fresh) evidenceCache.set(release.id, { bundle, at: Date.now() });
         setLoad({ status: 'ready', bundle, state });

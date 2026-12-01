@@ -48,6 +48,44 @@ const SEVERITY = {
 };
 const DECISION = { go: 'Go', go_with_risk: 'Go with risk', no_go: 'No-go' };
 
+/**
+ * Other teams' releases this issue is holding up: it "blocks" an issue in
+ * another project that has a fix version (the other side of Greenlight's G5).
+ * Only while this issue is unfinished.
+ */
+async function blockedReleases(issue, projectKey) {
+  if (issue.fields?.status?.statusCategory?.key === 'done') return [];
+  const blocked = (issue.fields?.issuelinks || [])
+    .filter((l) => (l.type?.name || '').toLowerCase() === 'blocks' && l.outwardIssue)
+    .map((l) => l.outwardIssue.key)
+    .filter((key) => key.split('-')[0] !== projectKey)
+    .slice(0, 10);
+  const out = [];
+  for (const key of blocked) {
+    try {
+      const other = await client.jiraGet(`/rest/api/3/issue/${encodeURIComponent(key)}?fields=fixVersions`);
+      const names = (other.fields?.fixVersions || []).filter((fv) => !fv.released).map((fv) => fv.name);
+      if (names.length) out.push({ key, project: key.split('-')[0], releases: names });
+    } catch {
+      // No access to the other project: nothing to show.
+    }
+  }
+  return out;
+}
+
+const BlockingNotice = ({ issueKey, blocking }) =>
+  blocking && blocking.length > 0 ? (
+    <SectionMessage appearance="warning" title={`${issueKey} is blocking another team’s release`}>
+      <Stack space="space.050">
+        {blocking.map((b) => (
+          <Text key={b.key}>
+            It blocks <Strong>{b.key}</Strong> in {b.project} release {b.releases.join(', ')}. Greenlight flags this as a blocker (G5) for that release.
+          </Text>
+        ))}
+      </Stack>
+    </SectionMessage>
+  ) : null;
+
 /** "ari:cloud:ecosystem::extension/{appId}/{envId}/static/{module}" -> app and environment ids. */
 function appIds(localId) {
   const m = /extension\/([^/]+)\/([^/]+)\//.exec(localId || '');
@@ -62,17 +100,18 @@ const App = () => {
       const ctx = await view.getContext();
       const issue = ctx.extension?.issue;
       const projectKey = ctx.extension?.project?.key;
-      const data = await client.jiraGet(`/rest/api/3/issue/${encodeURIComponent(issue.key)}?fields=fixVersions`);
+      const data = await client.jiraGet(`/rest/api/3/issue/${encodeURIComponent(issue.key)}?fields=fixVersions,issuelinks,status`);
       const versions = data.fields?.fixVersions || [];
+      const blocking = await blockedReleases(data, projectKey);
       if (versions.length === 0) {
-        setState({ status: 'none' });
+        setState({ status: 'none', issueKey: issue.key, blocking });
         return;
       }
       const v = versions.find((x) => !x.released) || versions[0];
       const release = { id: v.id, projectKey, name: v.name, released: !!v.released, releaseDate: v.releaseDate };
       const releaseState = await invoke('getReleaseState', { projectKey, releaseId: release.id });
       const now = new Date().toISOString();
-      const bundle = await collectEvidence(client, { cloudId: ctx.cloudId, release, config: releaseState.settings, now });
+      const bundle = await collectEvidence(client, { cloudId: ctx.cloudId, release, config: releaseState.settings, now, touches: releaseState.touches });
       const result = evaluate({ ...bundle, baseline: releaseState.baseline || undefined }, releaseState.settings, now);
       const ids = appIds(ctx.localId);
       setState({
@@ -85,6 +124,7 @@ const App = () => {
         decision: releaseState.decisions[0],
         pageUrl: ids ? `/jira/software/projects/${projectKey}/apps/${ids.appId}/${ids.envId}` : null,
         codeData: bundle.capabilities.pullRequests,
+        blocking,
       });
     })().catch((e) => setState({ status: 'error', message: String(e?.message || e) }));
   }, []);
@@ -98,12 +138,18 @@ const App = () => {
     );
   }
   if (state.status === 'none') {
-    return <Text>Not in a release. Add a fix version to see whether its release is safe to ship.</Text>;
+    return (
+      <Stack space="space.150">
+        <BlockingNotice issueKey={state.issueKey} blocking={state.blocking} />
+        <Text>Not in a release. Add a fix version to see whether its release is safe to ship.</Text>
+      </Stack>
+    );
   }
 
   const v = VERDICT[state.verdict.level];
   return (
     <Stack space="space.150">
+      <BlockingNotice issueKey={state.issueKey} blocking={state.blocking} />
       <Inline space="space.100" alignBlock="center">
         <Text>
           Release <Strong>{state.release.name}</Strong>

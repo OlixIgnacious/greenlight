@@ -2,6 +2,13 @@
 
 Resolved [VERIFY] items and design choices (requirements §17.6). Newest first.
 
+## 2026-12-01 (E2E fixes)
+
+See `docs/E2E.md` for the full run. Design changes from it:
+- **Own writes vs staleness:** Greenlight records an issue's "updated" time before writing to it (KVS `touches:<project>`, pruned after 90 days). Evaluation treats an update within 10 minutes of Greenlight's write as Greenlight's own and uses the earlier time. Chained writes keep the original time.
+- **Release size cap (500 items)** is now visible: a banner with the real count from `version/<id>/relatedIssueCounts`.
+- **Issue panel shows outbound blocking:** an unfinished issue that "blocks" an issue with an unreleased fix version in another project gets a warning naming that release.
+
 ## 2026-12-01 (acting on gaps): notify owners, fix tickets, decision write-back
 
 - **Notify owners** (button on the gap list, inline confirmation): one Jira comment per affected issue **as the clicking user**, listing that issue's gaps, @-mentioning its assignee and linking back to the release in Greenlight. It covers the other team's blocking issue for G5 ("another team's release is waiting on this issue"). Info gaps are skipped. Each issue+gap pair is posted once (KVS `notified:<releaseId>`). Verified on the demo site (PLAT Alpha): comments on PLAT-30/39/48/57, mentioning the assignee; a second click posted nothing.

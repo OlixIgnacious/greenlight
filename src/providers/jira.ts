@@ -160,10 +160,13 @@ export function releaseJql(release: Release): string {
  * Every work item in the release, paging through Jira's enhanced search
  * (`nextPageToken`). `maxItems` guards against runaway releases.
  */
+/** Greenlight checks at most this many work items per release (keeps loads fast). */
+export const MAX_RELEASE_ITEMS = 500;
+
 export async function loadReleaseItems(
   client: ProviderClient,
   release: Release,
-  maxItems = 500,
+  maxItems = MAX_RELEASE_ITEMS,
 ): Promise<(WorkItem & { issueId: string })[]> {
   const jql = encodeURIComponent(releaseJql(release));
   const items: (WorkItem & { issueId: string })[] = [];

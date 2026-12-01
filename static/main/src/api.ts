@@ -6,6 +6,7 @@ import { invoke, requestConfluence, requestJira, requestTeamworkGraph } from '@f
 import type { RuleConfig } from '../../../src/domain/config';
 import type { Decision, DecisionKind, Signal, VerdictSnapshot } from '../../../src/domain/decision';
 import type { Calibration } from '../../../src/domain/outcome';
+import type { OwnTouch } from '../../../src/domain/touches';
 import type { Gap, VerdictLevel } from '../../../src/domain/types';
 import type { ProviderClient } from '../../../src/providers/client';
 import type { StoredBaseline } from '../../../src/storage/repository';
@@ -31,6 +32,8 @@ export interface ReleaseState {
   settings: RuleConfig;
   baseline: StoredBaseline | null;
   decisions: Decision[];
+  /** Greenlight's own writes per issue key (so they don't reset staleness). */
+  touches?: Record<string, OwnTouch>;
 }
 
 /** `invoke` typed as returning exactly what our resolver returns. */

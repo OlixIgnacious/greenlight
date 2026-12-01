@@ -9,6 +9,7 @@
  */
 import api, { assumeTrustedRoute } from '@forge/api';
 import type { Decision } from '../domain/decision';
+import type { OwnTouch } from '../domain/touches';
 import { DECISION_LABELS } from '../domain/decision';
 import { evaluate } from '../domain/evaluate';
 import { calibrate } from '../domain/outcome';
@@ -82,6 +83,7 @@ async function readiness(payload: ActionPayload, context?: ActionContext) {
   }
   const settings = await repo.getSettings(projectKey);
   const baseline = await repo.getBaseline(release.id);
+  const touches = (await forgeStore.get<Record<string, OwnTouch>>(`touches:${projectKey}`)) ?? undefined;
   const now = new Date().toISOString();
   const bundle: EvidenceBundle = await collectEvidence(userClient, {
     cloudId: cloudIdOf(payload, context),
@@ -89,6 +91,7 @@ async function readiness(payload: ActionPayload, context?: ActionContext) {
     config: settings,
     now,
     baseline: baseline ?? undefined,
+    touches,
   });
   return { projectKey, release, bundle, evaluation: evaluate(bundle, settings, now) };
 }

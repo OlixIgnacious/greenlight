@@ -6,6 +6,12 @@ import type { RuleConfig } from '../config';
 import type { EvidenceBundle, Gap } from '../types';
 import { daysBetween, itemRef, plural } from './helpers';
 
+/** "2026-11-27T19:34:46.755Z" -> "2026-11-27 19:34 UTC" (readable in gap text). */
+const readableTime = (iso: string) => {
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? iso : `${new Date(t).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+};
+
 /** G1: requirement doc with no linked work item in the release (blocker). */
 export function ruleG1(bundle: EvidenceBundle): Gap[] {
   const releaseKeys = new Set(bundle.workItems.map((i) => i.key));
@@ -16,7 +22,7 @@ export function ruleG1(bundle: EvidenceBundle): Gap[] {
       ruleId: 'G1' as const,
       severity: 'blocker' as const,
       title: `Requirement "${doc.title}" has no work item in this release`,
-      detail: `This page is labelled "${doc.label}" but none of the work items in ${bundle.release.name} are linked to it.`,
+      detail: `This page is listed as a requirement for ${bundle.release.name}, but none of the release’s work items link to it.`,
       workItemKeys: [],
       evidence: [{ type: 'requirementDoc' as const, id: doc.id, label: doc.title, url: doc.url }],
     }));
@@ -96,11 +102,11 @@ export function ruleG7(bundle: EvidenceBundle, config: RuleConfig): Gap[] {
       ruleId: 'G7',
       severity: blocker ? 'blocker' : 'warning',
       title: `${plural(added.length, 'item')} added after the scope freeze`,
-      detail: `Scope was frozen at ${baseline.frozenAt} with ${plural(baseline.workItemKeys.length, 'item')}. ${plural(added.length, 'item')} were added since (${pct} of the frozen scope${blocker ? `, above the ${Math.round(config.scopeCreepBlockerRatio * 100)}% limit` : ''}).`,
+      detail: `Scope was frozen on ${readableTime(baseline.frozenAt)} with ${plural(baseline.workItemKeys.length, 'item')}. ${plural(added.length, 'item')} were added since (${pct} of the frozen scope${blocker ? `, above the ${Math.round(config.scopeCreepBlockerRatio * 100)}% limit` : ''}).`,
       workItemKeys: added.map((i) => i.key),
       evidence: added.map((i) => ({
         ...itemRef(i),
-        label: i.fixVersionAddedAt ? `${i.key} ${i.summary} (added ${i.fixVersionAddedAt})` : `${i.key} ${i.summary}`,
+        label: i.fixVersionAddedAt ? `${i.key} ${i.summary} (added ${readableTime(i.fixVersionAddedAt)})` : `${i.key} ${i.summary}`,
       })),
     });
   }

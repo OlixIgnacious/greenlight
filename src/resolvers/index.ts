@@ -19,6 +19,7 @@ import {
 } from '../domain/decision';
 import { seedDemoHistory } from '../demo/demoHistory';
 import { calibrate } from '../domain/outcome';
+import { nextTouch, type OwnTouch } from '../domain/touches';
 import type { Gap, RuleId, Severity, VerdictLevel } from '../domain/types';
 import { refreshOutcomes } from '../services/outcomes';
 import {
@@ -103,7 +104,8 @@ resolver.define('getReleaseState', async ({ payload }) => {
     repo.getBaseline(payload.releaseId),
     repo.listDecisions(projectKey, payload.releaseId),
   ]);
-  return { settings, baseline: baseline ?? null, decisions };
+  const touches = (await forgeStore.get<Record<string, OwnTouch>>(`touches:${projectKey}`)) ?? {};
+  return { settings, baseline: baseline ?? null, decisions, touches };
 });
 
 /** Append a Go / Go with risk / No-go decision (FR-5). */
@@ -258,6 +260,29 @@ resolver.define('seedDemoHistory', async ({ payload, context }) => {
 
 // ---- Acting on gaps ----
 
+const TOUCH_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+
+/**
+ * Record an issue's "updated" time just before Greenlight writes to it, so the
+ * write doesn't reset staleness (G6). Stored per project; old entries pruned.
+ */
+async function recordTouch(issueKey: string): Promise<void> {
+  const projectKey = issueKey.split('-')[0]!;
+  const storeKey = `touches:${projectKey}`;
+  try {
+    const issue = (await jiraGetter('user')(`/rest/api/3/issue/${issueKey}?fields=updated`)) as { fields?: { updated?: string } };
+    const updated = issue.fields?.updated;
+    if (!updated) return;
+    const now = new Date().toISOString();
+    const map = (await forgeStore.get<Record<string, OwnTouch>>(storeKey)) ?? {};
+    map[issueKey] = nextTouch(map[issueKey], new Date(updated).toISOString(), now);
+    for (const [key, t] of Object.entries(map)) if (Date.parse(now) - Date.parse(t.at) > TOUCH_TTL_MS) delete map[key];
+    await forgeStore.set(storeKey, map);
+  } catch {
+    // Best effort: worst case, the issue looks fresh until the next real change.
+  }
+}
+
 const RULE_IDS = new Set<RuleId>(['G1', 'G2', 'G2b', 'G3', 'G4', 'G5', 'G6', 'G7']);
 const SEVERITIES = new Set<Severity>(['blocker', 'warning', 'info']);
 
@@ -314,6 +339,7 @@ resolver.define('notifyGapOwners', async ({ payload }) => {
       continue;
     }
     try {
+      await recordTouch(issueKey);
       const assigneeId = typeof assignees[issueKey] === 'string' ? assignees[issueKey] : undefined;
       await post('POST', `/rest/api/3/issue/${issueKey}/comment`, {
         body: notificationComment({ issueKey, gaps: fresh, releaseName: String(payload.releaseName ?? '').slice(0, 100), verdict, assigneeId, pageUrl }),
@@ -368,6 +394,7 @@ resolver.define('createFixTicket', async ({ payload }) => {
   const warnings: string[] = [];
   for (const key of gap.workItemKeys.slice(0, 10)) {
     try {
+      await recordTouch(key);
       await write('POST', '/rest/api/3/issueLink', { type: { name: 'Relates' }, inwardIssue: { key: created.key }, outwardIssue: { key } });
     } catch {
       warnings.push(`Could not link ${key}.`);
