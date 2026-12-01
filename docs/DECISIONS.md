@@ -8,7 +8,8 @@ Resolved [VERIFY] items and design choices (requirements §17.6). Newest first.
 - **Same engine as the UI, as the calling user:** backend `ProviderClient` over `api.asUser().requestJira` and `api.asUser().requestTeamworkGraph`, so agents see only what the user may see. Release lookup is by name (case-insensitive), defaulting to the next unreleased version; unknown names return the available releases.
 - **Manifest gotchas:** action descriptions must be 255 characters or fewer, and must be quoted when they contain a colon.
 - **`docs/skill.md`** tells external agents when to call which tool, how to read verdicts and gaps, and not to soften the rule-based verdict or imply a decision.
-- Not yet verified live: whether actions may call the Teamwork Graph as the user (undocumented), and the cloud id lookup from the action payload. Test from a Rovo Studio agent.
+- **Verified live (1 Dec, Rovo demo site `one-atlas-ylwk`):** a draft Rovo Studio agent with the three tools answered "Is release Alpha in PLAT safe to ship?" with AMBER, the 4 stale items (with links), "no decisions yet", and the Jira-only explanation. So action handlers **can** call Jira and the Teamwork Graph via `api.asUser()`, and the cloud id lookup works. Screenshot: `docs/rovo-agent-answer.jpg`.
+- **Fresh-site check passed on the same site:** PLAT "Alpha" shows AMBER in Jira-only mode with the banner and n/a metrics, and the persisted graph query runs on a second site without errors (risk K2 resolved). Screenshot: `docs/fresh-site-jira-only.jpg`.
 - From 5 Jan 2027, apps with `rovo:mcp` must also define `app.rovo` metadata (after the hackathon; noted for later).
 
 ## 2026-12-01 (late night): seeded demo history
