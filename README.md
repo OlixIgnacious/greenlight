@@ -1,153 +1,365 @@
-# Greenlight
+<div align="center">
 
-**Is this release safe to ship?** Greenlight answers that question from connected context (Jira plus the Atlassian Teamwork Graph), records the team's Go / No-go decision with its reason, and later checks whether that decision turned out right. Over time a team sees how good its ship decisions really are.
+# 🟢 Greenlight
 
-A Forge app for Jira, built for Atlassian Codegeist 2026 (Apps for Software Teams).
+**Is this release safe to ship?**
 
-![Readiness view for a Red release](docs/readiness-2.4.0.jpg)
+Greenlight answers that question from connected context across Jira, the Atlassian Teamwork Graph and Confluence. It records the team's Go / No-go decision, then checks whether the decision turned out right, so teams learn how good their ship calls really are.
 
-## What it does
+![Atlassian Forge](https://img.shields.io/badge/Atlassian-Forge-0052CC?logo=atlassian&logoColor=white)
+![Teamwork Graph](https://img.shields.io/badge/Teamwork%20Graph-persisted%20Cypher-6554C0)
+![Rovo](https://img.shields.io/badge/Rovo-agent%20%2B%20MCP%20tools-8F7EE7)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-101%20passing-2EA44F)
+![Egress](https://img.shields.io/badge/egress-none-2EA44F)
 
-1. **Pick a release** (a Jira fix version, or an open epic and its children) on the project's Greenlight page.
-2. **Greenlight collects the evidence**: work items, statuses and links from Jira; pull requests and deployments from the Teamwork Graph. Everything is read as the viewing user, so it respects their permissions.
-3. **Deterministic rules find the gaps** and produce a verdict: Red, Amber or Green. Every gap links to its source. AI never decides the verdict.
-4. **The evidence graph** shows blockers from other teams → work items → pull requests → deployments, with problem nodes ringed and labelled with the rule they broke.
-5. **Record a decision**: Go, Go with risk, or No-go. A reason is required when the decision is risky or goes against a Red verdict. The decision is saved with a snapshot of the verdict and gaps at that moment.
-6. **Outcomes are checked after release**: new bugs or incidents filed against the release, or failed or rolled-back production deployments, mark the decision bad. A clean outcome window marks it good.
-7. **Act on gaps** (optional, from explicit buttons):
-   - **Notify owners:** comment on each affected issue, mentioning its assignee
-   - **Create fix ticket:** create a linked task in the release for a gap
-   - **Write-back:** every decision is also saved to the Jira project, so a deploy pipeline can check it with `scripts/check-ship.mjs`
-8. **History shows calibration**: how often ship decisions on Green, Amber and Red verdicts turned out well, and what happened when the team overrode a Red verdict.
+*Built for Atlassian Codegeist 2026: Apps for Software Teams*
+
+![Greenlight readiness view: a Red release with its evidence graph](docs/readiness-2.4.0.jpg)
+
+</div>
+
+---
+
+## Contents
+
+- [Why Greenlight](#why-greenlight)
+- [Features](#features)
+- [How it decides](#how-it-decides)
+- [Architecture](#architecture)
+- [Data sources](#data-sources)
+- [Security and privacy](#security-and-privacy)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [Rovo and MCP](#rovo-and-mcp)
+- [Gate deployments in CI](#gate-deployments-in-ci)
+- [Demo data](#demo-data)
+- [Development and testing](#development-and-testing)
+- [Project structure](#project-structure)
+- [Known limitations](#known-limitations)
+- [Roadmap](#roadmap)
+
+---
+
+## Why Greenlight
+
+Every release ends with someone asking *"can we ship?"* Today the answer comes from a go/no-go meeting, a checklist, and an hour of clicking through Jira, GitHub, CI and Confluence. It's often decided on gut feel, and nobody checks afterwards whether it was the right call.
+
+| Today | What's missing |
+|---|---|
+| Jira's Releases page | No overall verdict; ignores blockers from other teams, scope creep and requirements; stores no decision |
+| Release-notes and readiness apps | Describe a release instead of judging it; no decision, no follow-up |
+| Checklists and go/no-go meetings | Manual and quickly out of date; ticked from memory, not evidence |
+| AI summaries | Not repeatable, so they can't be audited for a ship decision |
+| Retros | Rarely tied back to the decision that was made |
+
+**Greenlight closes the loop:** *evidence → verdict → decision → outcome → calibration.*
+
+## Features
+
+| | |
+|---|---|
+| **Deterministic verdict** | Red / Amber / Green from seven rules over connected data. The same data always gives the same answer, and AI never decides. |
+| **Evidence for every claim** | Each gap links to its issue, pull request, deployment or requirement page. |
+| **Evidence graph** | Other teams' blockers → work items → pull requests → production deployments. Problem nodes get a colored ring *and* a rule badge, and a List view is the accessible alternative. |
+| **Decision record** | Go, Go with risk or No-go. A reason is required when the call is risky or overrides Red. Each decision snapshots the verdict and gaps at that moment. |
+| **Outcome tracking** | After release: new bugs, incidents, and failed or rolled-back production deployments mark a decision *bad*; a clean outcome window marks it *good*. |
+| **Calibration** | How often ship decisions on Green, Amber and Red verdicts went well, and what happened when the team overrode Red. |
+| **Act on gaps** | **Notify owners** (one comment per affected issue, @-mentioning the assignee), **Create fix ticket** (a linked task in the release), **write the decision back to Jira** for deploy pipelines. |
+| **Everywhere you work** | Project page, issue panel ("this issue is blocking another team's release"), a bundled **Rovo agent**, and **MCP tools** for any agent. |
+| **Releases or epics** | Check a Jira fix version, or an open epic and its children. |
+| **Honest about missing data** | Jira-only mode when no code tool is connected, "first 500 of N items" on huge releases, and "checks that could not run" listed with reasons. |
 
 ![History and calibration](docs/history-calibration.jpg)
 
-## Rules
+## How it decides
 
-| ID | Rule | Severity |
-|----|------|----------|
-| G1 | Requirement page (release "Related work" in the Requirements category, or a Confluence page labelled `requirements` + `release-<name>`) that no work item in the release links to | Blocker |
-| G2 | Done story, task or bug with no linked pull request | Warning |
-| G2b | In-progress item with no pull request for longer than the stale limit | Info |
-| G3 | Merged pull request not in a successful production deployment | Blocker |
-| G4 | Done item whose pull request is still open or was declined | Warning |
-| G5 | Item blocked by an unfinished item from another project or team | Blocker |
-| G6 | Unfinished item not updated for longer than the stale limit | Warning |
-| G7 | Items added after the scope freeze (blocker above the configured share) | Warning / Blocker |
+### Rules
 
-**Verdict:** Red if there is any blocker. Amber if there are no blockers but the warnings reach the threshold, or the scope changed after the freeze. Green otherwise.
+| ID | Gap | Severity | Source |
+|----|-----|----------|--------|
+| **G1** | Requirement page that no work item in the release links to | Blocker | Release *Related work* (Requirements category) + Confluence labels |
+| **G2** | Done story, task or bug with no linked pull request | Warning | Teamwork Graph |
+| **G2b** | In progress too long with no pull request | Info | Jira + Teamwork Graph |
+| **G3** | Merged pull request not in a successful production deployment | Blocker | Teamwork Graph |
+| **G4** | Done item whose pull request is open or declined | Warning | Teamwork Graph |
+| **G5** | Blocked by an unfinished item owned by another project or team | Blocker | Jira issue links |
+| **G6** | Unfinished item not updated for longer than the stale limit | Warning | Jira |
+| **G7** | Items added after the scope freeze (blocker above the configured share) | Warning / Blocker | Scope freeze snapshot |
 
-**Coverage metrics:** done items with code, merged code in production, and requirements covered. Each shows "n/a" when there isn't enough data, never a misleading 0%.
+### Verdict
 
-**Jira-only mode:** when a release has no linked code data at all (for example, no GitHub or Bitbucket connected), the code rules are skipped with an explanation instead of reporting false gaps.
-
-All thresholds are editable per project in **Space settings → Apps → Greenlight** (project or Jira admins only).
-
-## How it works
-
-| Data | Source |
-|------|--------|
-| Releases, work items, statuses, links, changelog | Jira REST (as the user) |
-| Requirement pages | The release's "Related work" links in the Requirements category (Jira), plus, if Greenlight is also installed in Confluence, pages labelled `requirements` + `release-<name>` (e.g. `release-2-4-0`); matched to issue web links |
-| Pull requests and deployments per work item | Teamwork Graph, one persisted Cypher query for the whole release (as the user) |
-| Decisions, scope freezes, settings | Forge key-value storage (ids, keys and reasons only, no issue content) |
-| Outcome signals | Jira bugs and incidents (daily scheduled job, as the app) plus failed deployments seen by users (the graph is user-only) |
-
-Forge modules:
-- **Project page:** Custom UI (React + Vite).
-- **Issue panel:** UI Kit. Shows the release verdict and the gaps for that issue.
-- **Project settings page:** UI Kit.
-- **Daily scheduled trigger:** re-checks outcomes.
-- **Rovo:** a bundled **Greenlight** agent and three read-only MCP tools (readiness, gaps, decision history) for Rovo agents and external MCP clients. See [docs/skill.md](docs/skill.md).
-
-No external network calls and no external AI: the app is eligible for Runs on Atlassian. Writes happen only from explicit buttons (comments and fix tickets, as the user) plus the decision write-back (one project property).
-
-### Project layout
-
-```
-src/domain/      pure TypeScript: types, rules G1–G7, verdict, metrics, decisions, outcomes, calibration
-src/providers/   Jira and Teamwork Graph evidence collection (injected client, unit tested)
-src/services/    outcome signals and outcome refresh, shared by resolvers and the scheduled job
-src/storage/     repository over a key-value interface (Forge KVS in production, in-memory in tests)
-src/resolvers/   thin Forge resolvers with permission checks
-src/triggers/    daily outcome job
-src/frontend/    UI Kit issue panel and settings page
-src/demo/        development-only demo history seeding
-static/main/     Custom UI project page (React + Vite)
-scripts/         demo data seeding for Jira and GitHub
-test/            Vitest unit tests
-docs/            DECISIONS.md (design log), GRAPH_QUERIES.md (Teamwork Graph queries)
+```mermaid
+flowchart LR
+    G[Gaps] --> B{Any blocker?}
+    B -- yes --> RED["🔴 RED<br/>Not safe to ship"]
+    B -- no --> W{"Warnings ≥ threshold<br/>or scope changed?"}
+    W -- yes --> AMBER["🟠 AMBER<br/>Ship with care"]
+    W -- no --> GREEN["🟢 GREEN<br/>Ready to ship"]
 ```
 
-## Setup
+**Coverage metrics:** *done items with code*, *merged code in production* and *requirements covered*. Each shows "n/a" when the data isn't there, never a misleading 0%.
 
-You need Node 22 or 24, the Forge CLI (`npm i -g @forge/cli`), and a Jira Cloud site where you're an admin.
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph Surfaces["User and agent surfaces"]
+        PP["Project page<br/>Custom UI · React + Vite"]
+        IP["Issue panel<br/>UI Kit"]
+        SP["Settings page<br/>UI Kit"]
+        AG["Rovo agent + MCP tools<br/>read-only actions"]
+    end
+
+    subgraph Core["Shared core: pure TypeScript, unit tested"]
+        PR["Evidence providers<br/>Jira · Graph · Requirements"]
+        RE["Rule engine<br/>G1–G7 · verdict · metrics"]
+        DM["Decisions · outcomes<br/>calibration"]
+    end
+
+    subgraph Backend["Forge backend"]
+        RS["Resolvers<br/>permission-checked"]
+        ST[("Forge KVS<br/>decisions · freezes<br/>settings · touches")]
+        TR["Daily scheduled trigger<br/>outcome check"]
+    end
+
+    subgraph Atlassian["Atlassian Cloud"]
+        JR["Jira REST<br/>versions · issues · links<br/>related work · comments"]
+        TG["Teamwork Graph<br/>persisted Cypher query"]
+        CF["Confluence search<br/>optional"]
+        PROP["Jira project property<br/>greenlight.decision.&lt;id&gt;"]
+    end
+
+    CI["CI / deploy pipeline<br/>scripts/check-ship.mjs"]
+
+    PP & IP & AG --> PR
+    PR --> RE --> DM
+    PR -- as user --> JR & TG & CF
+    PP & IP & SP & AG --> RS
+    RS --> ST
+    RS -- "notify · fix ticket (as user)" --> JR
+    RS -- "decision write-back (as app)" --> PROP
+    TR -- "bugs · incidents (as app)" --> JR
+    TR --> ST
+    CI -- reads --> PROP
+```
+
+**Design principles**
+
+- **Rules decide, AI explains.** The verdict is a pure function of the evidence (`src/domain/evaluate.ts`). The Rovo agent only puts tool output into words.
+- **Read as the user.** The project page and issue panel collect evidence in the browser through `@forge/bridge`, as the viewing user. Results respect Jira permissions and avoid the 25-second resolver limit.
+- **Mixed sources are normal.** Jira is the backbone (the graph has no query by fix version), and the graph supplies code and deployment data.
+- **Honest degradation.** A missing data source becomes a skipped check with an explanation, never a false gap.
+
+### Loading a release
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor PM as Release manager
+    participant UI as Greenlight page (browser)
+    participant BE as Forge resolvers
+    participant J as Jira REST
+    participant G as Teamwork Graph
+    participant C as Confluence
+
+    PM->>UI: Open release 2.4.0
+    UI->>BE: getReleaseState
+    BE-->>UI: settings, freeze, decisions, touches
+    par Evidence, as the user
+        UI->>J: Work items in the fix version (paged, up to 500)
+        UI->>G: Persisted query: PRs and deployments (batches of 25)
+        UI->>J: Related work (Requirements) and issue web links
+        UI->>C: Pages labelled requirements + release-2-4-0 (optional)
+    end
+    UI->>UI: Rule engine → gaps, verdict, metrics, graph
+    UI-->>PM: Verdict, evidence graph, gaps
+    PM->>UI: Record "No-go" with a reason
+    UI->>BE: recordDecision (with snapshot)
+    BE->>J: Write project property (for CI)
+```
+
+### Decision lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pending: Go · Go with risk · No-go recorded
+    Pending --> Bad: bug, incident or failed deploy after release
+    Pending --> Good: outcome window closes clean
+    Bad --> [*]
+    Good --> [*]
+    note right of Pending
+        Daily trigger checks Jira signals (as app).
+        Viewing the release adds graph signals (as user).
+    end note
+```
+
+## Data sources
+
+| Data | Source | Identity |
+|---|---|---|
+| Releases, work items, statuses, issue links, changelog | Jira REST | User |
+| Pull requests and deployments per work item | Teamwork Graph: persisted Cypher query `greenlight_releaseDevArtifacts` | User (the graph is user-only) |
+| Requirement pages (G1) | Release *Related work* in the Requirements category, plus (optional) Confluence pages labelled `requirements` + `release-<name>` | User |
+| Decisions, scope freezes, settings, notification log | Forge key-value storage | App |
+| Outcome signals | Jira bugs and incidents (daily job); failed or rolled-back deployments (on view) | App / User |
+
+See [docs/GRAPH_QUERIES.md](docs/GRAPH_QUERIES.md) for the Cypher query, how responses are parsed, and what we learned validating it.
+
+## Security and privacy
+
+- **Least-privilege scopes**, each justified in `manifest.yml`:
+  - `read:jira-work`, `read:jira-user`
+  - Teamwork Graph read scopes for issues, pull requests and deployments only
+  - `search:confluence` (optional source)
+  - `write:jira-work`, used only from explicit buttons
+  - the narrow `write:project.property:jira` for the decision write-back
+  - `storage:app`
+- **Permission checks on every resolver:** the caller must be able to browse the project, and settings need project or Jira admin.
+- **Server-side authorship:** a decision's author comes from the Forge context, never from the client.
+- **No egress, no external AI.** All assets are bundled with the app, and the Custom UI uses no inline styles.
+- **Minimal storage.** App storage holds ids, keys, enums, timestamps and decision reasons, never issue content. Collected evidence is cached in browser memory for 5 minutes.
+- **Writes are opt-in.** Comments and fix tickets are made as the clicking user, only from explicit buttons, and repeat clicks don't duplicate them. Greenlight records its own writes so they never hide stale items.
+
+## Getting started
+
+**Prerequisites:** Node 22 or 24, the Forge CLI (`npm i -g @forge/cli`), and a Jira Cloud site where you're an admin.
 
 ```bash
 npm install
 npm run check          # typecheck, lint, tests and the Custom UI build
-forge register         # once, if you are deploying your own copy of the app
+forge register         # once, for your own copy of the app
 forge deploy --non-interactive -e development
-forge install --non-interactive --site <your-site>.atlassian.net --product jira --environment development
-# optional, for requirement pages found by Confluence labels (G1):
-forge install --non-interactive --site <your-site>.atlassian.net --product confluence --environment development
+forge install --non-interactive --site <site>.atlassian.net --product jira --environment development
+# optional, for requirement pages found by Confluence labels:
+forge install --non-interactive --site <site>.atlassian.net --product confluence --environment development
 ```
 
-Run `npm run build` (or `npm run check`) before every `forge deploy`, so the Custom UI in `static/main/build` is up to date.
+> Run `npm run build` (or `npm run check`) before every `forge deploy`, so `static/main/build` is current.
 
-**Teamwork Graph query:** new Forge apps can't send raw Cypher, so the query Greenlight uses must be registered once against your app in the Teamwork Graph query builder. Then put its key in `src/graphQueries.ts`. See [docs/GRAPH_QUERIES.md](docs/GRAPH_QUERIES.md) for the query and the steps.
+**One-time Teamwork Graph setup.** New Forge apps can't send raw Cypher. Register the persisted query against your app in the [Teamwork Graph query builder](https://teamwork-graph.atlassian.com/query-builder), then put its key in `src/graphQueries.ts`. The steps are in [docs/GRAPH_QUERIES.md](docs/GRAPH_QUERIES.md).
 
-**Code data:** for the code rules (G2–G4), connect GitHub, Bitbucket or GitLab to Jira (for example with the GitHub for Atlassian app) and include issue keys in branch names, PR titles or commit messages. Deployments are picked up from your CI's deployment events (for example GitHub Actions environments).
+**Code data.** For G2–G4, connect GitHub, Bitbucket or GitLab to Jira and put issue keys in branch names, PR titles or commit messages. Production deployments come from your CI's deployment events (for example, GitHub Actions environments).
+
+## Configuration
+
+Per project, in **Space settings → Apps → Greenlight** (project or Jira admins):
+
+| Setting | Default | Used by |
+|---|---|---|
+| Stale after (days) | 7 | G6, G2b |
+| Warnings before Amber | 3 | Verdict |
+| Issue types that need code | Story, Task, Bug | G2, coverage |
+| Production environment names | production, prod | G3 |
+| Scope creep blocker (%) | 25 | G7 |
+| Outcome window (days) | 7 | Outcomes |
+| Requirement page label | requirements | G1 |
+
+## Rovo and MCP
+
+Greenlight ships a **Rovo agent** and three **read-only MCP tools**. They use the same engine as the UI and run as the calling user.
+
+| Tool | Answers |
+|---|---|
+| `get-release-readiness` | "Is GL 2.4.0 safe to ship?": verdict, reasons, metrics, top gaps, current decision |
+| `list-release-gaps` | "What's blocking 2.4.0?": every gap with links, optionally filtered by severity |
+| `get-decision-history` | "How good are our ship decisions?": decisions, outcomes, calibration |
+
+Agents can't record decisions, by design. [docs/skill.md](docs/skill.md) tells external agents when and how to call the tools.
+
+<p align="center"><img src="docs/rovo-agent-epic.jpg" alt="The Greenlight Rovo agent answering about an epic" width="85%"></p>
+
+## Gate deployments in CI
+
+Every recorded decision is written to the Jira project property `greenlight.decision.<versionId>`. A pipeline can check it before deploying:
+
+```bash
+node scripts/check-ship.mjs GL 2.4.0
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Go, or Go with risk |
+| 1 | No-go, or no decision recorded |
+| 2 | Error (for example, unknown project or version) |
+
+It needs `JIRA_SITE`, `JIRA_EMAIL` and `JIRA_API_TOKEN` (for example, as repository secrets).
 
 ## Demo data
 
-The demo data is seeded into a real site. The app code itself is generic, with nothing hardcoded for the demo.
+The demo data is seeded into a real site. The app code is generic, with nothing hardcoded for the demo.
 
 ```bash
-cp .env.example .env              # your site, email and Atlassian API token (never committed)
-node scripts/seed-jira.mjs        # projects GL + PAY, versions 2.0.0 to 2.4.0, 35 issues
-node scripts/seed-github.mjs      # branches, PRs and production deployments in the demo repo
-node scripts/seed-requirements.mjs # Confluence requirement pages: release "Related work" + labels (G1)
+cp .env.example .env                 # site, email, Atlassian API token (gitignored)
+node scripts/seed-jira.mjs           # projects GL + PAY, versions 2.0.0–2.4.0, 35 issues
+node scripts/seed-github.mjs         # branches, PRs, production deployments in the demo repo
+node scripts/seed-requirements.mjs   # Confluence requirement pages: Related work + labels
 ```
 
-Then, in the **development** install, open GL **Space settings → Apps → Greenlight → Load demo history**. This writes labelled past decisions for 2.0.0–2.2.0 and a scope freeze for 2.4.0. It refuses to run in any other environment, every seeded record shows a "Seeded demo data" label, and the outcomes are computed from real Jira data rather than seeded.
+Then, in the **development** install, open **GL → Space settings → Apps → Greenlight → Load demo history**. This writes past decisions and a scope freeze, each labelled "Seeded demo data". It refuses to run in any other environment, and the outcomes are computed from real Jira data, not seeded.
 
-Expected results:
-- **2.3.0 is Green.**
-- **2.4.0 is Red**, with:
-  - a requirement page no work item implements
-  - merged code not deployed
-  - a blocker from the PAY team
-  - scope creep after the freeze
-  - done items without code
-  - an open PR on a done item
-- **History** shows Go decisions on Green and Amber turning out well, and the Go-on-Red override on 2.2.0 turning out bad (bugs GL-7 and GL-8).
+| Release | Expected |
+|---|---|
+| 2.3.0 | 🟢 Green: 100% code, 100% deployed, 100% requirements |
+| 2.4.0 | 🔴 Red with 4 blockers: unimplemented requirement (G1), merged but not deployed (G3), cross-team blocker (G5), scope creep (G7). Also G2 and G4 warnings. |
+| History | Go on Green and Amber went well; the Go-on-Red override on 2.2.0 went bad (bugs GL-7, GL-8) |
 
-## Gate deployments on the decision
-
-Every recorded decision is written to the Jira project property `greenlight.decision.<versionId>`. In CI:
+## Development and testing
 
 ```bash
-node scripts/check-ship.mjs GL 2.4.0   # exit 0 = Go / Go with risk, exit 1 = No-go or no decision
-```
-
-It needs `JIRA_SITE`, `JIRA_EMAIL` and `JIRA_API_TOKEN` (for example as repository secrets).
-
-## Development
-
-```bash
-npm test             # Vitest unit tests
-npm run typecheck    # tsc --noEmit
+npm test             # 101 Vitest unit tests
+npm run typecheck    # tsc --noEmit (strict)
 npm run lint         # ESLint
-npm run build        # Custom UI build
-forge lint           # manifest and Forge checks
+npm run build        # Custom UI
+forge lint           # manifest checks
 forge logs -e development --since 1h
 ```
 
-Design decisions and verified platform facts are logged in [docs/DECISIONS.md](docs/DECISIONS.md).
+- **Unit tests** cover every rule and its boundaries, the verdict and metrics, both providers (using recorded API responses), outcomes and calibration, the graph layout, storage, and the Jira comment builders.
+- **End to end:** a full run on two sites (one with demo data, one fresh with Rovo) is written up in [docs/E2E.md](docs/E2E.md), including the five issues it found and fixed.
+- **Design log:** verified platform facts and design choices are in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## Project structure
+
+```
+greenlight/
+├── manifest.yml          Forge modules, scopes, Rovo metadata
+├── src/
+│   ├── domain/           pure TypeScript: types, rules G1–G7, verdict, decisions, outcomes, touches
+│   │   └── rules/        codeRules.ts (G2–G4), workRules.ts (G1, G5–G7)
+│   ├── providers/        Jira, Teamwork Graph, requirements (Related work + Confluence), collector
+│   ├── services/         outcome signals and refresh; gap actions (comments, fix tickets, write-back)
+│   ├── storage/          repository over KVS (in-memory in tests)
+│   ├── resolvers/        permission-checked Forge resolvers
+│   ├── mcp/              Rovo / MCP actions
+│   ├── triggers/         daily outcome job
+│   ├── frontend/         UI Kit issue panel and settings page
+│   └── demo/             development-only demo history
+├── static/main/          Custom UI project page (React + Vite)
+├── resources/agent/      Rovo agent prompt
+├── scripts/              seed scripts and the check-ship CI gate
+├── test/                 Vitest suites
+└── docs/                 DECISIONS, E2E, GRAPH_QUERIES, skill.md, screenshots
+```
 
 ## Known limitations
 
-- PR→commit and deployment→commit links are not in GitHub for Atlassian data, so G3 compares deployment times with the PR's last update. Commit-level checking runs only when a data source provides those links.
-- The Teamwork Graph can only be read as a user, so failed-deployment outcome signals are added when someone views the release. The daily job uses Jira signals only.
-- G1 runs for versions only. Epics have no related work.
+- **G3 is checked by time.** GitHub for Atlassian links PRs and deployments to issues, not to commits. So "merged but not deployed" compares the deployment time with the PR's last update. A commit-level check runs when a source provides commit links.
+- **Failed-deployment signals need a viewer.** The Teamwork Graph can only be read as a user, so those outcome signals are added when someone views the release. The daily job uses Jira signals.
+- **Releases are capped at 500 items** per check, with a banner showing the real size.
+- **Epics skip G1 and outcome tracking.** Epics have no Related work, release date or affects-version.
+- **Requirement pages appear in the gap list**, not as nodes in the evidence graph.
+
+## Roadmap
+
+- Requirement pages as nodes in the evidence graph
+- Opt-in Slack or email digests to gap owners
+- Commit-level G3 via a Teamwork Graph connector or the DevOps APIs
+- Release comparison and calibration trends over time
+- Production distribution and an Atlassian Marketplace listing
+
+---
+
+<div align="center">
+<sub>Greenlight: ship on evidence, not gut feel.</sub>
+</div>
