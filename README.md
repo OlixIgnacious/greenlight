@@ -14,7 +14,11 @@ A Forge app for Jira, built for Atlassian Codegeist 2026 (Apps for Software Team
 4. **The evidence graph** shows blockers from other teams → work items → pull requests → deployments, with problem nodes ringed and labelled with the rule they broke.
 5. **Record a decision**: Go, Go with risk, or No-go. A reason is required when the decision is risky or goes against a Red verdict. The decision is saved with a snapshot of the verdict and gaps at that moment.
 6. **Outcomes are checked after release**: new bugs or incidents filed against the release, or failed or rolled-back production deployments, mark the decision bad. A clean outcome window marks it good.
-7. **History shows calibration**: how often ship decisions on Green, Amber and Red verdicts turned out well, and what happened when the team overrode a Red verdict.
+7. **Act on gaps** (optional, from explicit buttons):
+   - **Notify owners:** comment on each affected issue, mentioning its assignee
+   - **Create fix ticket:** create a linked task in the release for a gap
+   - **Write-back:** every decision is also saved to the Jira project, so a deploy pipeline can check it with `scripts/check-ship.mjs`
+8. **History shows calibration**: how often ship decisions on Green, Amber and Red verdicts turned out well, and what happened when the team overrode a Red verdict.
 
 ![History and calibration](docs/history-calibration.jpg)
 
@@ -56,7 +60,7 @@ Forge modules:
 - **Daily scheduled trigger:** re-checks outcomes.
 - **Rovo:** a bundled **Greenlight** agent and three read-only MCP tools (readiness, gaps, decision history) for Rovo agents and external MCP clients. See [docs/skill.md](docs/skill.md).
 
-No external network calls and no external AI: the app is eligible for Runs on Atlassian.
+No external network calls and no external AI: the app is eligible for Runs on Atlassian. Writes happen only from explicit buttons (comments and fix tickets, as the user) plus the decision write-back (one project property).
 
 ### Project layout
 
@@ -118,6 +122,16 @@ Expected results:
   - done items without code
   - an open PR on a done item
 - **History** shows Go decisions on Green and Amber turning out well, and the Go-on-Red override on 2.2.0 turning out bad (bugs GL-7 and GL-8).
+
+## Gate deployments on the decision
+
+Every recorded decision is written to the Jira project property `greenlight.decision.<versionId>`. In CI:
+
+```bash
+node scripts/check-ship.mjs GL 2.4.0   # exit 0 = Go / Go with risk, exit 1 = No-go or no decision
+```
+
+It needs `JIRA_SITE`, `JIRA_EMAIL` and `JIRA_API_TOKEN` (for example as repository secrets).
 
 ## Development
 

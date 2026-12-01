@@ -128,6 +128,11 @@ permissions:
     # Jira: versions, issues, links, users and permission checks (as the viewing user;
     # the daily outcome job reads issues and versions as the app).
     - read:jira-work
+    # Writes, all opt-in and made from explicit buttons: gap-owner comments and fix
+    # tickets (as the user), and the decision written to a project property for pipelines.
+    - write:jira-work
+    # Narrow scope for the decision write-back (Jira project property only).
+    - write:project.property:jira
     - read:jira-user
     # Confluence (optional extra source for G1): find pages labelled as requirements
     # for a release. Only used when the app is also installed in Confluence.

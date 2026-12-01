@@ -6,6 +6,7 @@ import { invoke, requestConfluence, requestJira, requestTeamworkGraph } from '@f
 import type { RuleConfig } from '../../../src/domain/config';
 import type { Decision, DecisionKind, Signal, VerdictSnapshot } from '../../../src/domain/decision';
 import type { Calibration } from '../../../src/domain/outcome';
+import type { Gap, VerdictLevel } from '../../../src/domain/types';
 import type { ProviderClient } from '../../../src/providers/client';
 import type { StoredBaseline } from '../../../src/storage/repository';
 
@@ -48,7 +49,20 @@ export const recordDecision = (payload: {
   reason: string;
   verdictAtTime: VerdictSnapshot;
   gapIdsAtTime: string[];
-}) => call<{ ok: boolean; problems?: string[]; decision?: Decision }>('recordDecision', payload);
+}) => call<{ ok: boolean; problems?: string[]; decision?: Decision; writtenToJira?: boolean }>('recordDecision', payload);
+
+export const notifyGapOwners = (payload: {
+  projectKey: string;
+  releaseId: string;
+  releaseName: string;
+  verdict: VerdictLevel;
+  gaps: Gap[];
+  assignees: Record<string, string>;
+  pageUrl?: string;
+}) => call<{ commented: string[]; alreadyNotified: string[]; failed: string[] }>('notifyGapOwners', payload);
+
+export const createFixTicket = (payload: { projectKey: string; releaseId: string; releaseName: string; gap: Gap }) =>
+  call<{ key: string; created: boolean; warnings?: string[] }>('createFixTicket', payload);
 
 export const freezeScope = (projectKey: string, releaseId: string, workItemKeys: string[]) =>
   call<StoredBaseline>('freezeScope', { projectKey, releaseId, workItemKeys });

@@ -116,7 +116,9 @@ export function DecisionPanel(props: {
         return;
       }
       onRecorded(result.decision);
-      setSaved(`${DECISION_LABELS[choice]} recorded.`);
+      setSaved(
+        `${DECISION_LABELS[choice]} recorded${result.writtenToJira ? ' and saved to the Jira project for deploy pipelines (property greenlight.decision.' + release.id + ')' : ''}.`,
+      );
       setChoice(null);
       setReason('');
     } catch (e) {

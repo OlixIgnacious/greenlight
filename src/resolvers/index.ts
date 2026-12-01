@@ -19,8 +19,18 @@ import {
 } from '../domain/decision';
 import { seedDemoHistory } from '../demo/demoHistory';
 import { calibrate } from '../domain/outcome';
+import type { Gap, RuleId, Severity, VerdictLevel } from '../domain/types';
 import { refreshOutcomes } from '../services/outcomes';
-import { forgeStore, jiraGetter, siteBase } from '../storage/forgeStore';
+import {
+  decisionPropertyKey,
+  decisionPropertyValue,
+  fixDescription,
+  fixSummary,
+  notificationComment,
+  notificationPlan,
+  requirementPage,
+} from '../services/gapActions';
+import { forgeStore, jiraGetter, jiraWriter, siteBase } from '../storage/forgeStore';
 import { assertKeyPart, Repository } from '../storage/repository';
 
 const repo = new Repository(forgeStore);
@@ -116,7 +126,18 @@ resolver.define('recordDecision', async ({ payload, context }) => {
     now: new Date().toISOString(),
   });
   await repo.saveDecision(decision);
-  return { ok: true, decision };
+
+  // Write the current decision to the Jira project so deploy pipelines can check it
+  // (GET /rest/api/3/project/<key>/properties/greenlight.decision.<releaseId>).
+  // As the app: the decision is already authorised above; best effort, never fails the save.
+  let writtenToJira = false;
+  try {
+    await jiraWriter('app')('PUT', `/rest/api/3/project/${projectKey}/properties/${decisionPropertyKey(decision.releaseId)}`, decisionPropertyValue(decision));
+    writtenToJira = true;
+  } catch (error) {
+    console.warn(`Greenlight: decision write-back failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  return { ok: true, decision, writtenToJira };
 });
 
 /** Freeze (or re-freeze) the scope of a release (FR-6). */
@@ -233,6 +254,135 @@ resolver.define('seedDemoHistory', async ({ payload, context }) => {
     siteBase: await siteBase('user'),
   });
   return { ...result, outcomesUpdated: summary.decisionsUpdated, outcomeErrors: summary.errors };
+});
+
+// ---- Acting on gaps ----
+
+const RULE_IDS = new Set<RuleId>(['G1', 'G2', 'G2b', 'G3', 'G4', 'G5', 'G6', 'G7']);
+const SEVERITIES = new Set<Severity>(['blocker', 'warning', 'info']);
+
+/** Shape-check gaps sent by the page (they come from the same rule engine, but never trust input blindly). */
+function gapList(value: unknown, max = 200): Gap[] {
+  if (!Array.isArray(value) || value.length > max) throw new Error('Invalid gaps.');
+  return value.map((v) => {
+    const g = v as Gap;
+    if (!g || typeof g.id !== 'string' || !RULE_IDS.has(g.ruleId) || !SEVERITIES.has(g.severity)) throw new Error('Invalid gap.');
+    return {
+      id: g.id.slice(0, 200),
+      ruleId: g.ruleId,
+      severity: g.severity,
+      title: String(g.title ?? '').slice(0, 300),
+      detail: String(g.detail ?? '').slice(0, 1000),
+      workItemKeys: stringList(g.workItemKeys ?? [], ISSUE_KEY, 100, 'work item keys'),
+      evidence: (Array.isArray(g.evidence) ? g.evidence : []).slice(0, 30).map((e) => ({
+        type: e.type,
+        id: String(e.id ?? '').slice(0, 200),
+        label: String(e.label ?? '').slice(0, 300),
+        url: typeof e.url === 'string' && /^https:\/\//.test(e.url) ? e.url.slice(0, 500) : undefined,
+      })),
+      approximate: g.approximate === true,
+    };
+  });
+}
+
+/** KVS-safe form of a gap id (gap ids can contain "/" from URLs). */
+const kvsSafe = (s: string) => s.replace(/[^A-Za-z0-9:._-]/g, '_').slice(0, 150);
+
+/**
+ * Post one Jira comment per affected issue (as the clicking user), listing the
+ * gaps on it and @-mentioning its assignee. Each issue+gap is notified once.
+ */
+resolver.define('notifyGapOwners', async ({ payload }) => {
+  await requirePermission(payload.projectKey, 'BROWSE_PROJECTS');
+  assertKeyPart('release id', payload.releaseId);
+  const verdict = payload.verdict as VerdictLevel;
+  if (!['red', 'amber', 'green'].includes(verdict)) throw new Error('Invalid verdict.');
+  const gaps = gapList(payload.gaps);
+  const assignees = (payload.assignees ?? {}) as Record<string, string>;
+  const pageUrl = typeof payload.pageUrl === 'string' && /^https:\/\//.test(payload.pageUrl) ? payload.pageUrl : undefined;
+
+  const doneKey = `notified:${payload.releaseId}`;
+  const done = new Set((await forgeStore.get<string[]>(doneKey)) ?? []);
+  const plan = notificationPlan(gaps);
+  const post = jiraWriter('user');
+  const result = { commented: [] as string[], alreadyNotified: [] as string[], failed: [] as string[] };
+
+  for (const [issueKey, issueGaps] of [...plan.entries()].slice(0, 50)) {
+    const fresh = issueGaps.filter((g) => !done.has(`${issueKey}|${g.id}`));
+    if (fresh.length === 0) {
+      result.alreadyNotified.push(issueKey);
+      continue;
+    }
+    try {
+      const assigneeId = typeof assignees[issueKey] === 'string' ? assignees[issueKey] : undefined;
+      await post('POST', `/rest/api/3/issue/${issueKey}/comment`, {
+        body: notificationComment({ issueKey, gaps: fresh, releaseName: String(payload.releaseName ?? '').slice(0, 100), verdict, assigneeId, pageUrl }),
+      });
+      for (const g of fresh) done.add(`${issueKey}|${g.id}`);
+      result.commented.push(issueKey);
+    } catch {
+      result.failed.push(issueKey);
+    }
+  }
+  await forgeStore.set(doneKey, [...done]);
+  return result;
+});
+
+/**
+ * Create a ticket that fixes one gap (as the clicking user): a task in the
+ * project, in the release (for versions), linked to the affected issues, and
+ * for G1 linked to the requirement page so the gap closes. Idempotent per gap.
+ */
+resolver.define('createFixTicket', async ({ payload }) => {
+  const projectKey = await requirePermission(payload.projectKey, 'BROWSE_PROJECTS');
+  assertKeyPart('release id', payload.releaseId);
+  const [gap] = gapList([payload.gap], 1);
+  if (!gap) throw new Error('Invalid gap.');
+  const isVersion = !String(payload.releaseId).startsWith('epic-');
+
+  const memoKey = `fix:${payload.releaseId}:${kvsSafe(gap.id)}`;
+  const existing = await forgeStore.get<string>(memoKey);
+  if (existing) return { key: existing, created: false };
+
+  const get = jiraGetter('user');
+  const write = jiraWriter('user');
+  const meta = (await get(`/rest/api/3/issue/createmeta/${projectKey}/issuetypes`)) as {
+    issueTypes?: { id: string; name: string; subtask?: boolean }[];
+    values?: { id: string; name: string; subtask?: boolean }[];
+  };
+  const types = (meta.issueTypes ?? meta.values ?? []).filter((t) => !t.subtask);
+  const type = types.find((t) => t.name.toLowerCase() === 'task') ?? types[0];
+  if (!type) throw new Error('No issue type available to create a fix ticket in this project.');
+
+  const created = (await write('POST', '/rest/api/3/issue', {
+    fields: {
+      project: { key: projectKey },
+      issuetype: { id: type.id },
+      summary: fixSummary(gap),
+      description: fixDescription(gap, String(payload.releaseName ?? '').slice(0, 100)),
+      labels: ['greenlight-fix'],
+      ...(isVersion ? { fixVersions: [{ id: payload.releaseId }] } : {}),
+    },
+  })) as { key: string };
+
+  const warnings: string[] = [];
+  for (const key of gap.workItemKeys.slice(0, 10)) {
+    try {
+      await write('POST', '/rest/api/3/issueLink', { type: { name: 'Relates' }, inwardIssue: { key: created.key }, outwardIssue: { key } });
+    } catch {
+      warnings.push(`Could not link ${key}.`);
+    }
+  }
+  const page = requirementPage(gap);
+  if (page) {
+    try {
+      await write('POST', `/rest/api/3/issue/${created.key}/remotelink`, { globalId: `greenlight-req:${page.url}`, object: { url: page.url, title: page.title } });
+    } catch {
+      warnings.push('Could not link the requirement page.');
+    }
+  }
+  await forgeStore.set(memoKey, created.key);
+  return { key: created.key, created: true, warnings };
 });
 
 export const handler = resolver.getDefinitions();

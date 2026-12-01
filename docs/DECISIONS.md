@@ -2,6 +2,14 @@
 
 Resolved [VERIFY] items and design choices (requirements §17.6). Newest first.
 
+## 2026-12-01 (acting on gaps): notify owners, fix tickets, decision write-back
+
+- **Notify owners** (button on the gap list, inline confirmation): one Jira comment per affected issue **as the clicking user**, listing that issue's gaps, @-mentioning its assignee and linking back to the release in Greenlight. It covers the other team's blocking issue for G5 ("another team's release is waiting on this issue"). Info gaps are skipped. Each issue+gap pair is posted once (KVS `notified:<releaseId>`). Verified on the demo site (PLAT Alpha): comments on PLAT-30/39/48/57, mentioning the assignee; a second click posted nothing.
+- **Create fix ticket** (button per gap): a Task **as the user**, with summary "Fix (<rule>): <gap title>", the gap detail and evidence links as description, label `greenlight-fix`, in the release for versions (in epic mode there's no fix version), linked "Relates" to the affected issues, and for G1 web-linked to the requirement page so the gap closes. Idempotent per gap (KVS `fix:<releaseId>:<gapId>`). Note: in a frozen release the new ticket counts as scope change (G7), which is honest. Verified: PLAT-33510.
+- **Decision write-back:** every recorded decision is also written **as the app** to the Jira project property `greenlight.decision.<versionId>` (release, decision, shipAllowed, verdict, counts, reason, who, when). It's best effort, so a failure never loses the decision. `scripts/check-ship.mjs <PROJECT> <VERSION>` reads it and exits 0 (Go / Go with risk) or 1 (No-go or no decision) for CI. Verified: No-go on PLAT Alpha gave exit 1.
+- **Scopes:** `write:jira-work` (comments, issues, links, all as the user from explicit buttons) and the narrow granular `write:project.property:jira` (the write-back; `write:jira-work` alone returned "401 scope does not match").
+- **ADF lessons:** the document's `version` is a top-level field, not an attr, and empty text nodes are rejected (tests guard both).
+
 ## 2026-12-01 (G1 + Confluence): Confluence labels as an optional extra source
 
 - Requirement pages now come from **both** the release's Related work (Jira, always) **and**, when Greenlight is also installed in Confluence, pages labelled with the requirements category and the release label (`requirements` + `release-2-4-0` for 2.4.0; Confluence labels can't contain dots or spaces, so anything other than `[a-z0-9_-]` becomes `-`). Found with a CQL search through `requestConfluence` / `api.asUser().requestConfluence` (scope `search:confluence`).

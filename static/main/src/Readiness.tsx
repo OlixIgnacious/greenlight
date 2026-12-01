@@ -1,6 +1,6 @@
 /** Verdict banner, coverage metrics and gap list (FR-2, FR-3). */
 import React, { useState } from 'react';
-import type { EvidenceBundle, Evaluation, Severity } from '../../../src/domain/types';
+import type { EvidenceBundle, Evaluation, Gap, Severity } from '../../../src/domain/types';
 import { count, groupByRule, percent, RULE_TITLES, SEVERITY_TEXT, VERDICT_TEXT } from './format';
 
 export function VerdictBanner({ evaluation }: { evaluation: Evaluation }) {
@@ -53,9 +53,45 @@ export function Metrics({ evaluation }: { evaluation: Evaluation }) {
 
 const FILTERS: ('all' | Severity)[] = ['all', 'blocker', 'warning', 'info'];
 
-export function GapList({ evaluation }: { evaluation: Evaluation }) {
+/** Optional write actions on gaps (all made as the viewing user). */
+export interface GapActions {
+  /** Comment on every affected issue; returns a one-line summary. */
+  notify(): Promise<string>;
+  /** Create a ticket that fixes one gap; returns its key and URL. */
+  createFix(gap: Gap): Promise<{ key: string; url?: string; note?: string }>;
+}
+
+export function GapList({ evaluation, actions }: { evaluation: Evaluation; actions?: GapActions }) {
   const [filter, setFilter] = useState<'all' | Severity>('all');
   const [closed, setClosed] = useState<Set<string>>(new Set());
+  const [notifyState, setNotifyState] = useState<'idle' | 'confirm' | 'busy'>('idle');
+  const [notice, setNotice] = useState<string | null>(null);
+  const [fixes, setFixes] = useState<Record<string, { busy?: boolean; key?: string; url?: string; error?: string }>>({});
+  const notifiable = evaluation.gaps.filter((g) => g.severity !== 'info').length;
+
+  const notify = async () => {
+    if (!actions) return;
+    if (notifyState === 'idle') return setNotifyState('confirm');
+    setNotifyState('busy');
+    try {
+      setNotice(await actions.notify());
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : String(e));
+    } finally {
+      setNotifyState('idle');
+    }
+  };
+
+  const createFix = async (gap: Gap) => {
+    if (!actions) return;
+    setFixes((f) => ({ ...f, [gap.id]: { busy: true } }));
+    try {
+      const r = await actions.createFix(gap);
+      setFixes((f) => ({ ...f, [gap.id]: { key: r.key, url: r.url, error: r.note } }));
+    } catch (e) {
+      setFixes((f) => ({ ...f, [gap.id]: { error: e instanceof Error ? e.message : String(e) } }));
+    }
+  };
   const gaps = filter === 'all' ? evaluation.gaps : evaluation.gaps.filter((g) => g.severity === filter);
   const groups = groupByRule(gaps);
 
@@ -63,6 +99,12 @@ export function GapList({ evaluation }: { evaluation: Evaluation }) {
     <section className="card" aria-labelledby="gaps-title">
       <div className="row spread">
         <h2 id="gaps-title">Gaps ({evaluation.gaps.length})</h2>
+        <div className="row">
+        {actions && notifiable > 0 && (
+          <button className="button" onClick={notify} disabled={notifyState === 'busy'} title="Posts one Jira comment per affected issue, mentioning its assignee">
+            {notifyState === 'busy' ? 'Notifying…' : notifyState === 'confirm' ? 'Post comments on the affected issues?' : 'Notify owners'}
+          </button>
+        )}
         <label className="row small">
           Show
           <select value={filter} onChange={(e) => setFilter(e.target.value as 'all' | Severity)}>
@@ -73,7 +115,13 @@ export function GapList({ evaluation }: { evaluation: Evaluation }) {
             ))}
           </select>
         </label>
+        </div>
       </div>
+      {notice && (
+        <p className="small" role="status">
+          {notice}
+        </p>
+      )}
       {groups.length === 0 && (
         <p className="muted">{evaluation.gaps.length === 0 ? 'Every check that could run on this release passed.' : 'No gaps at this severity.'}</p>
       )}
@@ -110,6 +158,27 @@ export function GapList({ evaluation }: { evaluation: Evaluation }) {
                       {gap.approximate && <span className="pill pill--info">Checked by time</span>}
                     </div>
                     <div className="small">{gap.detail}</div>
+                    {actions && (
+                      <div className="row small">
+                        {fixes[gap.id]?.key ? (
+                          <span className="ok">
+                            Fix ticket{' '}
+                            {fixes[gap.id]!.url ? (
+                              <a href={fixes[gap.id]!.url} target="_blank" rel="noreferrer">
+                                {fixes[gap.id]!.key} ↗
+                              </a>
+                            ) : (
+                              fixes[gap.id]!.key
+                            )}
+                          </span>
+                        ) : (
+                          <button className="button button--small" onClick={() => createFix(gap)} disabled={fixes[gap.id]?.busy}>
+                            {fixes[gap.id]?.busy ? 'Creating…' : 'Create fix ticket'}
+                          </button>
+                        )}
+                        {fixes[gap.id]?.error && <span className="error">{fixes[gap.id]!.error}</span>}
+                      </div>
+                    )}
                     <div className="row small">
                       {gap.evidence.map((ref) =>
                         ref.url ? (

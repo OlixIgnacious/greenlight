@@ -19,7 +19,7 @@ import { collectEvidence } from '../../../src/providers/collect';
 import { listEpics, listReleases } from '../../../src/providers/jira';
 import type { StoredBaseline } from '../../../src/storage/repository';
 import { graphSignals } from '../../../src/services/signals';
-import { client, getReleaseState, refreshOutcomes, type ReleaseState } from './api';
+import { client, createFixTicket, getReleaseState, notifyGapOwners, refreshOutcomes, type ReleaseState } from './api';
 import { DecisionPanel, ScopeBar } from './DecisionPanel';
 import { EvidenceGraph } from './EvidenceGraph';
 import { shortTime } from './format';
@@ -39,7 +39,7 @@ type Load =
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function App() {
-  const [ctx, setCtx] = useState<{ cloudId: string; projectKey: string } | null>(null);
+  const [ctx, setCtx] = useState<{ cloudId: string; projectKey: string; siteUrl: string; pageBase?: string } | null>(null);
   const [releases, setReleases] = useState<Release[] | null>(null);
   const [releaseId, setReleaseId] = useState<string | null>(null);
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -54,7 +54,10 @@ export function App() {
       const context = await view.getContext();
       const projectKey = (context.extension as { project?: { key?: string } })?.project?.key;
       if (!projectKey) throw new Error('Open Greenlight from a Jira project.');
-      setCtx({ cloudId: context.cloudId!, projectKey });
+      // App and environment ids (from localId) build links back to this page, e.g. in notification comments.
+      const ids = /extension\/([^/]+)\/([^/]+)\//.exec(context.localId ?? '');
+      const pageBase = ids ? `${context.siteUrl}/jira/software/projects/${projectKey}/apps/${ids[1]}/${ids[2]}` : undefined;
+      setCtx({ cloudId: context.cloudId!, projectKey, siteUrl: context.siteUrl, pageBase });
       // Versions first, then open epics (epic mode). Epics are optional: a failure there never blocks the page.
       const [versions, epics] = await Promise.all([
         listReleases(client, projectKey),
@@ -211,7 +214,35 @@ export function App() {
           ))}
           <Metrics evaluation={evaluation} />
           <EvidenceGraph bundle={load.bundle} gaps={evaluation.gaps} />
-          <GapList evaluation={evaluation} />
+          <GapList
+            evaluation={evaluation}
+            actions={{
+              async notify() {
+                const assignees = Object.fromEntries(
+                  load.bundle.workItems.filter((i) => i.assigneeId).map((i) => [i.key, i.assigneeId!]),
+                );
+                const r = await notifyGapOwners({
+                  projectKey: ctx.projectKey,
+                  releaseId: release.id,
+                  releaseName: release.name,
+                  verdict: evaluation.verdict.level,
+                  gaps: evaluation.gaps,
+                  assignees,
+                  pageUrl: ctx.pageBase ? `${ctx.pageBase}/release/${release.id}` : undefined,
+                });
+                const parts = [
+                  r.commented.length ? `Commented on ${r.commented.join(', ')}.` : 'No new comments needed.',
+                  r.alreadyNotified.length ? `Already notified: ${r.alreadyNotified.join(', ')}.` : '',
+                  r.failed.length ? `Could not comment on ${r.failed.join(', ')} (no permission?).` : '',
+                ];
+                return parts.filter(Boolean).join(' ');
+              },
+              async createFix(gap) {
+                const r = await createFixTicket({ projectKey: ctx.projectKey, releaseId: release.id, releaseName: release.name, gap });
+                return { key: r.key, url: `${ctx.siteUrl}/browse/${r.key}`, note: r.warnings?.join(' ') || undefined };
+              },
+            }}
+          />
           <DecisionPanel
             projectKey={ctx.projectKey}
             release={release}

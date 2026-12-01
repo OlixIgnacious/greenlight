@@ -34,6 +34,24 @@ export function jiraGetter(as: 'user' | 'app') {
   };
 }
 
+/**
+ * Jira write (POST/PUT) as the user or the app. Returns parsed JSON (or null
+ * for empty bodies); throws with Jira's status on failure.
+ */
+export function jiraWriter(as: 'user' | 'app') {
+  return async (method: 'POST' | 'PUT', path: string, body: unknown): Promise<unknown> => {
+    const requester = as === 'user' ? api.asUser() : api.asApp();
+    const res = await requester.requestJira(assumeTrustedRoute(path), {
+      method,
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error(`Jira ${res.status} for ${method} ${path.split('?')[0]}: ${text.slice(0, 200)}`);
+    return text ? JSON.parse(text) : null;
+  };
+}
+
 /** Site base URL (for links in stored signals). */
 export async function siteBase(as: 'user' | 'app'): Promise<string | undefined> {
   try {
