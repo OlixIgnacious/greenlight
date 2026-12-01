@@ -37,7 +37,7 @@ export async function collectEvidence(client: ProviderClient, options: CollectOp
     ),
     loadRequirementDocs(client, release, items, config),
   ]);
-  const warnings = [...dev.warnings, ...(requirements.warning ? [requirements.warning] : [])];
+  const warnings = [...dev.warnings];
 
   // Jira-only mode (M9): when a release has work but the graph knows of no
   // code at all for it, the most likely cause is that no code tool is

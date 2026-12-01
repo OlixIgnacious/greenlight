@@ -2,7 +2,7 @@
  * Bridge-backed calls for the Custom UI. Jira and Teamwork Graph requests run
  * as the viewing user; `invoke` calls the app's own resolvers (storage).
  */
-import { invoke, requestJira, requestTeamworkGraph } from '@forge/bridge';
+import { invoke, requestConfluence, requestJira, requestTeamworkGraph } from '@forge/bridge';
 import type { RuleConfig } from '../../../src/domain/config';
 import type { Decision, DecisionKind, Signal, VerdictSnapshot } from '../../../src/domain/decision';
 import type { Calibration } from '../../../src/domain/outcome';
@@ -17,6 +17,12 @@ export const client: ProviderClient = {
   },
   async graph(query, variables) {
     return (await requestTeamworkGraph(query, variables)) as Awaited<ReturnType<ProviderClient['graph']>>;
+  },
+  // Works only when Greenlight is also installed in Confluence; otherwise the provider falls back to Jira.
+  async confluenceGet(path) {
+    const response = await requestConfluence(path, { headers: { Accept: 'application/json' } });
+    if (!response.ok) throw new Error(`Confluence request failed (${response.status})`);
+    return response.json();
   },
 };
 

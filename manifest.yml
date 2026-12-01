@@ -129,6 +129,9 @@ permissions:
     # the daily outcome job reads issues and versions as the app).
     - read:jira-work
     - read:jira-user
+    # Confluence (optional extra source for G1): find pages labelled as requirements
+    # for a release. Only used when the app is also installed in Confluence.
+    - search:confluence
     # App storage: decisions, scope baselines and settings (ids and keys only).
     - storage:app
     # Teamwork Graph: one scope per object type the queries touch.

@@ -32,6 +32,11 @@ const userClient: ProviderClient = {
     const res = await api.asUser().requestTeamworkGraph(query, variables);
     return (await res.json()) as GraphResponse;
   },
+  async confluenceGet(path) {
+    const res = await api.asUser().requestConfluence(assumeTrustedRoute(path), { headers: { Accept: 'application/json' } });
+    if (!res.ok) throw new Error(`Confluence request failed (${res.status})`);
+    return res.json();
+  },
 };
 
 interface ActionPayload {

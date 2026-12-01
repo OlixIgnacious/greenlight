@@ -56,7 +56,7 @@ const FIELDS = [
   { name: 'productionEnvNames', label: 'Production environment names', help: 'Comma-separated. Deployments to these environments count as production (G3).' },
   { name: 'scopeCreepPercent', label: 'Scope creep blocker (%)', help: 'Adding more than this share of the frozen scope makes G7 a blocker instead of a warning.' },
   { name: 'outcomeWindowDays', label: 'Outcome window (days)', help: 'After a release ships, a ship decision counts as good if no new bugs, incidents or failed deployments appear for this many days.' },
-  { name: 'requirementLabel', label: 'Requirements category', help: 'Category of a release’s Related work links that are requirement pages (Releases → version → Related work). Each must be linked from at least one work item in the release (G1).' },
+  { name: 'requirementLabel', label: 'Requirements category', help: 'Requirement pages for G1 are a release’s Related work links in this category, plus (if Greenlight is installed in Confluence) pages labelled with this category and the release, e.g. requirements + release-2-4-0. Each must be linked from at least one work item in the release.' },
 ];
 
 const fieldBox = xcss({ maxWidth: '480px' });

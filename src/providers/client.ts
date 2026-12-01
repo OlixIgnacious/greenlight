@@ -8,6 +8,11 @@ export interface ProviderClient {
   jiraGet(path: string): Promise<unknown>;
   /** Run a Teamwork Graph GraphQL request and return the raw `{ data, errors }` body. */
   graph(query: string, variables?: Record<string, unknown>): Promise<GraphResponse>;
+  /**
+   * GET a Confluence REST path (e.g. "/wiki/rest/api/search?cql=...").
+   * Optional: only works when Greenlight is also installed in Confluence.
+   */
+  confluenceGet?(path: string): Promise<unknown>;
 }
 
 export interface GraphResponse {

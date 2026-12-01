@@ -66,6 +66,14 @@ const REQUIREMENTS = [
     linkedFrom: ['240-5', '240-9'],
   },
   {
+    // Confluence-only: found by its labels (requirements + release-2-4-0), not listed in the release's related work.
+    version: '2.4.0',
+    title: 'REQ: Gift card balance check',
+    body: 'Customers can check a gift card balance before paying.',
+    linkedFrom: ['240-2'],
+    confluenceOnly: true,
+  },
+  {
     version: '2.4.0',
     title: 'REQ: Buy now, pay later',
     body: 'Offer a pay-later option at checkout. (Seeded with no linked work item, so Greenlight rule G1 flags it.)',
@@ -92,7 +100,14 @@ async function ensurePage(title, text) {
     });
     console.log(`Created page "${title}"`);
   }
-  return `${base}/wiki${page._links.webui}`;
+  return { url: `${base}/wiki${page._links.webui}`, id: page.id };
+}
+
+/** Confluence label for a release, as Greenlight expects: "2.4.0" -> "release-2-4-0". */
+const releaseLabel = (name) => `release-${name.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '')}`;
+
+async function ensureLabels(pageId, names) {
+  await api('POST', `/wiki/rest/api/content/${pageId}/label`, names.map((name) => ({ prefix: 'global', name })));
 }
 
 // ---- Versions ----
@@ -104,12 +119,15 @@ const versionId = (name) => {
 };
 
 for (const req of REQUIREMENTS) {
-  const url = await ensurePage(req.title, req.body);
+  const { url, id: pageId } = await ensurePage(req.title, req.body);
   const vid = versionId(req.version);
 
-  // Release related work, category "Requirements" (what Greenlight's G1 reads).
+  // Confluence labels (Greenlight's optional Confluence source): requirements + release-x-y-z.
+  await ensureLabels(pageId, ['requirements', releaseLabel(req.version)]);
+
+  // Release related work, category "Requirements" (Greenlight's Jira source).
   const related = (await api('GET', `/rest/api/3/version/${vid}/relatedwork`)) ?? [];
-  if (!related.some((r) => r.url === url)) {
+  if (!req.confluenceOnly && !related.some((r) => r.url === url)) {
     await api('POST', `/rest/api/3/version/${vid}/relatedwork`, { category: 'Requirements', title: req.title, url });
     console.log(`Linked "${req.title}" to ${req.version} as Requirements`);
   }
@@ -121,4 +139,4 @@ for (const req of REQUIREMENTS) {
     console.log(`  ${key} links to "${req.title}"`);
   }
 }
-console.log('\nDone. Expected: 2.4.0 gains a G1 blocker for "REQ: Buy now, pay later"; 2.3.0 stays Green.');
+console.log('\nDone. Expected: 2.4.0 has 4 requirement pages (one from Confluence labels only), G1 flags "REQ: Buy now, pay later"; 2.3.0 stays Green.');

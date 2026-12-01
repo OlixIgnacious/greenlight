@@ -1,15 +1,20 @@
 /**
- * Requirement docs for G1 (S5), from Jira only, so no Confluence install is needed:
+ * Requirement docs for G1 (S5), from two sources, merged:
  *
- *   - A release's requirement docs are its "related work" links (Releases →
- *     version → Related work) whose category matches the configured
- *     requirements category (default "requirements"). Usually Confluence
- *     pages, but any URL works.
- *   - A doc is covered when at least one work item in the release links to
- *     it with an issue web link (remote link), e.g. "Link Confluence page".
- *     Links are matched by Confluence page id when present, else by URL.
+ *   1. Jira (always): the release's "related work" links (Releases → version →
+ *      Related work) whose category matches the configured requirements
+ *      category (default "requirements"). Any URL works.
+ *   2. Confluence (optional extra): pages labelled with the requirements
+ *      category ("requirements") AND the release label ("release-2-4-0" for
+ *      2.4.0). Used only when Greenlight is also installed in Confluence; if
+ *      the Confluence call fails, Jira alone is used.
  *
- * Epics have no related work, so G1 is skipped in epic mode.
+ * A doc is covered when at least one work item in the release links to it with
+ * an issue web link (remote link), e.g. "Link Confluence page". Links match by
+ * Confluence page id when present, else by URL, so the same page from both
+ * sources counts once.
+ *
+ * Epics have no related work or release label, so G1 is skipped in epic mode.
  */
 import type { RuleConfig } from '../domain/config';
 import type { Release, RequirementDoc, WorkItem } from '../domain/types';
@@ -26,11 +31,17 @@ interface RemoteLink {
   object?: { url?: string; title?: string };
 }
 
+interface ConfluenceSearch {
+  results?: { content?: { id?: string; title?: string; _links?: { webui?: string } } }[];
+  _links?: { base?: string };
+}
+
 export interface RequirementDocsResult {
-  /** False when requirement docs can't be determined (epic mode or API failure); G1 is then skipped. */
+  /** False when requirement docs can't be determined (epic mode or every source failed); G1 is then skipped. */
   ok: boolean;
   docs: RequirementDoc[];
-  warning?: string;
+  /** Which sources answered (for the UI note). */
+  sources?: ('jira' | 'confluence')[];
 }
 
 /**
@@ -42,6 +53,21 @@ export function docKey(url: string): string {
   const pageId = url.match(/\/pages\/(\d+)/)?.[1] ?? url.match(/[?&]pageId=(\d+)/)?.[1];
   if (pageId) return `confluence-page:${pageId}`;
   return url.split(/[?#]/)[0]!.replace(/\/+$/, '').toLowerCase();
+}
+
+/**
+ * Confluence label for a release: "release-" + the name with anything other
+ * than letters, digits, "_" and "-" turned into "-" (Confluence labels can't
+ * contain dots or spaces). "2.4.0" -> "release-2-4-0".
+ */
+export function releaseLabel(releaseName: string): string {
+  const slug = releaseName.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+  return `release-${slug}`;
+}
+
+/** Confluence labels are lower-case without spaces; same normalisation for the category label. */
+function categoryLabel(category: string): string {
+  return category.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
 }
 
 async function inBatches<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
@@ -57,6 +83,38 @@ async function inBatches<T, R>(items: T[], limit: number, fn: (item: T) => Promi
   return out;
 }
 
+async function relatedWorkDocs(client: ProviderClient, release: Release, config: RuleConfig): Promise<RequirementDoc[] | null> {
+  try {
+    const related = (await client.jiraGet(`/rest/api/3/version/${encodeURIComponent(release.id)}/relatedwork`)) as RelatedWork[];
+    const category = config.requirementLabel.trim().toLowerCase();
+    return (related ?? [])
+      .filter((r) => r.url && (r.category ?? '').trim().toLowerCase() === category)
+      .map((r) => ({ id: docKey(r.url!), url: r.url!, title: r.title?.trim() || r.url!, label: config.requirementLabel, linkedWorkItemKeys: [] }));
+  } catch {
+    return null;
+  }
+}
+
+async function confluenceDocs(client: ProviderClient, release: Release, config: RuleConfig): Promise<RequirementDoc[] | null> {
+  if (!client.confluenceGet) return null;
+  const cql = `type = page AND label = "${categoryLabel(config.requirementLabel)}" AND label = "${releaseLabel(release.name)}"`;
+  try {
+    const res = (await client.confluenceGet(`/wiki/rest/api/search?cql=${encodeURIComponent(cql)}&limit=50`)) as ConfluenceSearch;
+    const base = res._links?.base ?? '';
+    return (res.results ?? [])
+      .filter((r) => r.content?.id)
+      .map((r) => ({
+        id: `confluence-page:${r.content!.id}`,
+        url: `${base}${r.content!._links?.webui ?? ''}`,
+        title: r.content!.title ?? 'Requirement page',
+        label: releaseLabel(release.name),
+        linkedWorkItemKeys: [],
+      }));
+  } catch {
+    return null; // Not installed in Confluence (or no access): Jira's related work is used alone.
+  }
+}
+
 export async function loadRequirementDocs(
   client: ProviderClient,
   release: Release,
@@ -65,27 +123,20 @@ export async function loadRequirementDocs(
 ): Promise<RequirementDocsResult> {
   if (release.kind === 'epic') return { ok: false, docs: [] };
 
-  let related: RelatedWork[];
-  try {
-    related = (await client.jiraGet(`/rest/api/3/version/${encodeURIComponent(release.id)}/relatedwork`)) as RelatedWork[];
-  } catch {
-    // Explained by the "checks that could not run" list; no extra banner.
-    return { ok: false, docs: [] };
-  }
-  const category = config.requirementLabel.trim().toLowerCase();
-  const docs: RequirementDoc[] = (related ?? [])
-    .filter((r) => r.url && (r.category ?? '').trim().toLowerCase() === category)
-    .map((r) => ({
-      id: docKey(r.url!),
-      url: r.url!,
-      title: r.title?.trim() || r.url!,
-      label: config.requirementLabel,
-      linkedWorkItemKeys: [],
-    }));
-  if (docs.length === 0) return { ok: true, docs: [] };
+  const [fromJira, fromConfluence] = await Promise.all([
+    relatedWorkDocs(client, release, config),
+    confluenceDocs(client, release, config),
+  ]);
+  if (fromJira === null && fromConfluence === null) return { ok: false, docs: [] };
+  const sources = [...(fromJira ? (['jira'] as const) : []), ...(fromConfluence ? (['confluence'] as const) : [])];
+
+  // Merge, keeping the first copy of each page (Jira related work wins for the title).
+  const byKey = new Map<string, RequirementDoc>();
+  for (const doc of [...(fromJira ?? []), ...(fromConfluence ?? [])]) if (!byKey.has(doc.id)) byKey.set(doc.id, doc);
+  const docs = [...byKey.values()];
+  if (docs.length === 0) return { ok: true, docs: [], sources };
 
   // Which release items link to each doc (issue web links). One call per item, 6 at a time.
-  const byKey = new Map(docs.map((d) => [d.id, d]));
   await inBatches(items, 6, async (item) => {
     let links: RemoteLink[] = [];
     try {
@@ -99,5 +150,5 @@ export async function loadRequirementDocs(
       if (doc && !doc.linkedWorkItemKeys.includes(item.key)) doc.linkedWorkItemKeys.push(item.key);
     }
   });
-  return { ok: true, docs };
+  return { ok: true, docs, sources };
 }

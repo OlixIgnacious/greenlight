@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../src/domain/config';
 import { evaluate } from '../src/domain/evaluate';
 import type { ProviderClient } from '../src/providers/client';
-import { docKey, loadRequirementDocs } from '../src/providers/requirements';
+import { docKey, loadRequirementDocs, releaseLabel } from '../src/providers/requirements';
 import { bundle, item, NOW } from './fixtures';
 
 const version = { id: '10003', projectKey: 'GL', name: '2.4.0', released: false };
@@ -67,6 +67,59 @@ describe('loadRequirementDocs (G1)', () => {
 
   it('runs with no docs when the release has no requirement links', async () => {
     const r = await loadRequirementDocs(client({ '/rest/api/3/version/10003/relatedwork': [] }), version, [item('GL-1')], DEFAULT_CONFIG);
-    expect(r).toEqual({ ok: true, docs: [] });
+    expect(r).toEqual({ ok: true, docs: [], sources: ['jira'] });
+  });
+});
+
+describe('Confluence as an optional extra source', () => {
+  const cql = encodeURIComponent('type = page AND label = "requirements" AND label = "release-2-4-0"');
+  const searchPath = `/wiki/rest/api/search?cql=${cql}&limit=50`;
+  const confluenceResult = {
+    _links: { base: 'https://x.atlassian.net/wiki' },
+    results: [
+      { content: { id: '1001', title: 'Saved cards', _links: { webui: '/spaces/GLR/pages/1001/Saved+cards' } } },
+      { content: { id: '1003', title: 'Gift cards', _links: { webui: '/spaces/GLR/pages/1003/Gift+cards' } } },
+    ],
+  };
+
+  it('builds the release label Confluence allows', () => {
+    expect(releaseLabel('2.4.0')).toBe('release-2-4-0');
+    expect(releaseLabel(' Q4 Launch (EU) ')).toBe('release-q4-launch-eu');
+  });
+
+  it('merges labelled Confluence pages with related work, counting a page in both only once', async () => {
+    const c = {
+      ...client({
+        '/rest/api/3/version/10003/relatedwork': [{ category: 'Requirements', title: 'Saved cards', url: PAGE_A }],
+        '/rest/api/3/issue/GL-16/remotelink': [{ object: { url: 'https://x.atlassian.net/wiki/spaces/GLR/pages/1003/Gift+cards' } }],
+      }),
+      async confluenceGet(path: string) {
+        if (path !== searchPath) throw new Error(`unexpected ${path}`);
+        return confluenceResult;
+      },
+    };
+    const r = await loadRequirementDocs(c, version, [item('GL-16')], DEFAULT_CONFIG);
+    expect(r.sources).toEqual(['jira', 'confluence']);
+    expect(r.docs.map((d) => [d.id, d.title, d.linkedWorkItemKeys])).toEqual([
+      ['confluence-page:1001', 'Saved cards', []],
+      ['confluence-page:1003', 'Gift cards', ['GL-16']],
+    ]);
+  });
+
+  it('falls back to Jira alone when Confluence is not available', async () => {
+    const c = {
+      ...client({ '/rest/api/3/version/10003/relatedwork': [] }),
+      async confluenceGet() {
+        throw new Error('403 app not installed in Confluence');
+      },
+    };
+    expect(await loadRequirementDocs(c, version, [], DEFAULT_CONFIG)).toEqual({ ok: true, docs: [], sources: ['jira'] });
+  });
+
+  it('uses Confluence alone when related work cannot be read', async () => {
+    const c = { ...client({}), confluenceGet: async () => confluenceResult };
+    const r = await loadRequirementDocs(c, version, [], DEFAULT_CONFIG);
+    expect(r).toMatchObject({ ok: true, sources: ['confluence'] });
+    expect(r.docs).toHaveLength(2);
   });
 });

@@ -22,7 +22,7 @@ A Forge app for Jira, built for Atlassian Codegeist 2026 (Apps for Software Team
 
 | ID | Rule | Severity |
 |----|------|----------|
-| G1 | Requirement page (a release "Related work" link in the Requirements category) that no work item in the release links to | Blocker |
+| G1 | Requirement page (release "Related work" in the Requirements category, or a Confluence page labelled `requirements` + `release-<name>`) that no work item in the release links to | Blocker |
 | G2 | Done story, task or bug with no linked pull request | Warning |
 | G2b | In-progress item with no pull request for longer than the stale limit | Info |
 | G3 | Merged pull request not in a successful production deployment | Blocker |
@@ -44,7 +44,7 @@ All thresholds are editable per project in **Space settings → Apps → Greenli
 | Data | Source |
 |------|--------|
 | Releases, work items, statuses, links, changelog | Jira REST (as the user) |
-| Requirement pages | The release's "Related work" links in the Requirements category, matched to issue web links (Jira REST) |
+| Requirement pages | The release's "Related work" links in the Requirements category (Jira), plus, if Greenlight is also installed in Confluence, pages labelled `requirements` + `release-<name>` (e.g. `release-2-4-0`); matched to issue web links |
 | Pull requests and deployments per work item | Teamwork Graph, one persisted Cypher query for the whole release (as the user) |
 | Decisions, scope freezes, settings | Forge key-value storage (ids, keys and reasons only, no issue content) |
 | Outcome signals | Jira bugs and incidents (daily scheduled job, as the app) plus failed deployments seen by users (the graph is user-only) |
@@ -85,6 +85,8 @@ npm run check          # typecheck, lint, tests and the Custom UI build
 forge register         # once, if you are deploying your own copy of the app
 forge deploy --non-interactive -e development
 forge install --non-interactive --site <your-site>.atlassian.net --product jira --environment development
+# optional, for requirement pages found by Confluence labels (G1):
+forge install --non-interactive --site <your-site>.atlassian.net --product confluence --environment development
 ```
 
 Run `npm run build` (or `npm run check`) before every `forge deploy`, so the Custom UI in `static/main/build` is up to date.
@@ -101,7 +103,7 @@ The demo data is seeded into a real site. The app code itself is generic, with n
 cp .env.example .env              # your site, email and Atlassian API token (never committed)
 node scripts/seed-jira.mjs        # projects GL + PAY, versions 2.0.0 to 2.4.0, 35 issues
 node scripts/seed-github.mjs      # branches, PRs and production deployments in the demo repo
-node scripts/seed-requirements.mjs # Confluence requirement pages as release "Related work" (G1)
+node scripts/seed-requirements.mjs # Confluence requirement pages: release "Related work" + labels (G1)
 ```
 
 Then, in the **development** install, open GL **Space settings → Apps → Greenlight → Load demo history**. This writes labelled past decisions for 2.0.0–2.2.0 and a scope freeze for 2.4.0. It refuses to run in any other environment, every seeded record shows a "Seeded demo data" label, and the outcomes are computed from real Jira data rather than seeded.

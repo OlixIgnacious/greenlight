@@ -18,7 +18,7 @@ import ForgeReconciler, {
   Strong,
   Text,
 } from '@forge/react';
-import { invoke, requestJira, requestTeamworkGraph, router, view } from '@forge/bridge';
+import { invoke, requestConfluence, requestJira, requestTeamworkGraph, router, view } from '@forge/bridge';
 import { evaluate } from '../domain/evaluate';
 import { collectEvidence } from '../providers/collect';
 
@@ -29,6 +29,11 @@ const client = {
     return res.json();
   },
   graph: (query, variables) => requestTeamworkGraph(query, variables),
+  async confluenceGet(path) {
+    const res = await requestConfluence(path, { headers: { Accept: 'application/json' } });
+    if (!res.ok) throw new Error(`Confluence request failed (${res.status})`);
+    return res.json();
+  },
 };
 
 const VERDICT = {

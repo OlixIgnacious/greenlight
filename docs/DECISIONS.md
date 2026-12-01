@@ -2,6 +2,14 @@
 
 Resolved [VERIFY] items and design choices (requirements §17.6). Newest first.
 
+## 2026-12-01 (G1 + Confluence): Confluence labels as an optional extra source
+
+- Requirement pages now come from **both** the release's Related work (Jira, always) **and**, when Greenlight is also installed in Confluence, pages labelled with the requirements category and the release label (`requirements` + `release-2-4-0` for 2.4.0; Confluence labels can't contain dots or spaces, so anything other than `[a-z0-9_-]` becomes `-`). Found with a CQL search through `requestConfluence` / `api.asUser().requestConfluence` (scope `search:confluence`).
+- **Optional by design:** if the Confluence call fails (app not installed in Confluence, or no access), the provider uses Related work alone, with no banner. Jira-only installs (judges) work unchanged. G1 is skipped only if both sources fail.
+- The same page from both sources counts once (keyed by Confluence page id). Coverage is still "a release work item links to the page".
+- Verified on GL: added a Confluence-only page "REQ: Gift card balance check" (labels only, linked from GL-16); 2.4.0 requirements covered went from 67% (2/3) to 75% (3/4), and G1 still flags "REQ: Buy now, pay later".
+- Install note: on a site that wants the Confluence source, install the app into Confluence too (`forge install --product confluence`).
+
 ## 2026-12-01 (G1): requirement pages without a work item
 
 - **Jira-only source, no Confluence install.** A release's requirement pages are its **Related work** links (Releases → version → Related work) whose category matches the "Requirements category" setting (the old `requirementLabel`, default "requirements"). Coverage = a release work item links to the page with an issue web link (remote link). Matching uses the Confluence page id when the URL has one (`/pages/<id>` or `pageId=`), else the normalised URL.
