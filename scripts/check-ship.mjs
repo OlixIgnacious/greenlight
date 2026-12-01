@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Deploy-pipeline gate: exits 0 when the release's current Greenlight
- * decision allows shipping (Go or Go with risk), 1 otherwise (No-go, or no
+ * decision allows shipping (Go or Go with risk, approved if approval was
+ * needed), 1 otherwise (No-go, waiting for or refused approval, or no
  * decision recorded yet). Greenlight writes the decision to the Jira project
  * property `greenlight.decision.<versionId>` whenever someone records one.
  *
@@ -50,7 +51,8 @@ if (!propRes.ok) {
 }
 const d = (await propRes.json()).value;
 const label = { go: 'Go', go_with_risk: 'Go with risk', no_go: 'No-go' }[d.decision] ?? d.decision;
-const line = `${projectKey} ${versionName}: ${label} (verdict ${d.verdict.toUpperCase()}, ${d.blockers} blockers, ${d.warnings} warnings), decided ${d.decidedAt}${d.reason ? ` — "${d.reason}"` : ''}`;
+const approval = { pending: ', waiting for approval', approved: ', approved', rejected: ', approval rejected' }[d.approval] ?? '';
+const line = `${projectKey} ${versionName}: ${label}${approval} (verdict ${d.verdict.toUpperCase()}, ${d.blockers} blockers, ${d.warnings} warnings), decided ${d.decidedAt}${d.reason ? ` — "${d.reason}"` : ''}`;
 if (d.shipAllowed) {
   console.log(`✓ ${line}`);
   process.exit(0);

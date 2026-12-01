@@ -5,7 +5,9 @@
 import { invoke, requestConfluence, requestJira, requestTeamworkGraph } from '@forge/bridge';
 import type { RuleConfig } from '../../../src/domain/config';
 import type { Decision, DecisionKind, Signal, VerdictSnapshot } from '../../../src/domain/decision';
+import type { Governance } from '../../../src/domain/governance';
 import type { Calibration } from '../../../src/domain/outcome';
+import type { PortfolioProject, VerdictRecord } from '../../../src/domain/portfolio';
 import type { OwnTouch } from '../../../src/domain/touches';
 import type { Gap, VerdictLevel } from '../../../src/domain/types';
 import type { ProviderClient } from '../../../src/providers/client';
@@ -34,6 +36,16 @@ export interface ReleaseState {
   decisions: Decision[];
   /** Greenlight's own writes per issue key (so they don't reset staleness). */
   touches?: Record<string, OwnTouch>;
+  /** Who may decide and approve in this project. */
+  governance: Governance;
+  /** What the viewer may do (the server re-checks every write). */
+  viewer: Viewer;
+}
+
+export interface Viewer {
+  accountId: string;
+  canDecide: boolean;
+  isApprover: boolean;
 }
 
 /** `invoke` typed as returning exactly what our resolver returns. */
@@ -53,6 +65,30 @@ export const recordDecision = (payload: {
   verdictAtTime: VerdictSnapshot;
   gapIdsAtTime: string[];
 }) => call<{ ok: boolean; problems?: string[]; decision?: Decision; writtenToJira?: boolean }>('recordDecision', payload);
+
+export const reviewDecision = (payload: { projectKey: string; releaseId: string; decisionId: string; approve: boolean; note: string }) =>
+  call<{ ok: boolean; problems?: string[]; decision?: Decision; writtenToJira?: boolean }>('reviewDecision', payload);
+
+/** Remember the verdict just shown, for the overview page (counts and metrics only). */
+export const saveVerdict = (payload: {
+  projectKey: string;
+  releaseId: string;
+  releaseName: string;
+  releaseDate?: string;
+  released: boolean;
+  verdict: VerdictSnapshot;
+}) => call<VerdictRecord>('saveVerdict', payload);
+
+export interface OverviewData {
+  projects: PortfolioProject[];
+  verdicts: VerdictRecord[];
+  decisions: Decision[];
+  /** Ids of pending decisions the viewer may approve or reject. */
+  reviewable: string[];
+  accountId: string;
+}
+
+export const getOverview = () => call<OverviewData>('getOverview', {});
 
 export const notifyGapOwners = (payload: {
   projectKey: string;

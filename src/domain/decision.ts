@@ -3,6 +3,7 @@
  * lives in src/storage. A decision is append-only; the newest one for a
  * release is its "current" decision.
  */
+import type { Approval } from './governance';
 import type { Evaluation, Metrics, Severity, VerdictLevel } from './types';
 
 export type DecisionKind = 'go' | 'go_with_risk' | 'no_go';
@@ -39,6 +40,12 @@ export interface Decision {
   outcome: { status: OutcomeStatus; evaluatedAt?: string; signals: Signal[] };
   /** True for demo history written by the development-only seeding step; the UI labels it. */
   seeded?: boolean;
+  /**
+   * Present when the decision needed a second person's approval (see
+   * domain/governance.ts). Until approved it does not allow shipping and is
+   * left out of calibration.
+   */
+  approval?: Approval;
 }
 
 export interface DecisionInput {
@@ -98,6 +105,7 @@ export function buildDecision(args: {
   gapIdsAtTime: string[];
   decidedBy: string;
   now: string;
+  approval?: Approval;
 }): Decision {
   const { input, verdictAtTime } = args;
   return {
@@ -113,5 +121,6 @@ export function buildDecision(args: {
     decidedBy: args.decidedBy,
     decidedAt: args.now,
     outcome: { status: 'pending', signals: [] },
+    ...(args.approval ? { approval: args.approval } : {}),
   };
 }

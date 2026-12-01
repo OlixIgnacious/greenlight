@@ -18,8 +18,20 @@ import {
   type VerdictSnapshot,
 } from '../domain/decision';
 import { seedDemoHistory } from '../demo/demoHistory';
+import {
+  canDecide,
+  initialApproval,
+  isApprover,
+  MAX_NOTE_LENGTH,
+  review,
+  reviewProblems,
+  validateGovernance,
+  type Governance,
+} from '../domain/governance';
+import type { PortfolioProject, VerdictRecord } from '../domain/portfolio';
 import { calibrate } from '../domain/outcome';
 import { nextTouch, type OwnTouch } from '../domain/touches';
+import type { Decision } from '../domain/decision';
 import type { Gap, RuleId, Severity, VerdictLevel } from '../domain/types';
 import { refreshOutcomes } from '../services/outcomes';
 import {
@@ -96,22 +108,52 @@ function verdictSnapshot(value: unknown): VerdictSnapshot {
 }
 
 /** Settings, scope baseline and decisions for one release. */
-resolver.define('getReleaseState', async ({ payload }) => {
+resolver.define('getReleaseState', async ({ payload, context }) => {
   const projectKey = await requirePermission(payload.projectKey, 'BROWSE_PROJECTS');
   assertKeyPart('release id', payload.releaseId);
-  const [settings, baseline, decisions] = await Promise.all([
+  const [settings, baseline, decisions, governance, isAdmin] = await Promise.all([
     repo.getSettings(projectKey),
     repo.getBaseline(payload.releaseId),
     repo.listDecisions(projectKey, payload.releaseId),
+    repo.getGovernance(projectKey),
+    hasPermission(projectKey, 'ADMINISTER_PROJECTS'),
   ]);
   const touches = (await forgeStore.get<Record<string, OwnTouch>>(`touches:${projectKey}`)) ?? {};
-  return { settings, baseline: baseline ?? null, decisions, touches };
+  return { settings, baseline: baseline ?? null, decisions, touches, governance, viewer: viewerOf(context.accountId, governance, isAdmin) };
 });
+
+/** What the caller may do with decisions in a project (the server re-checks on every write). */
+function viewerOf(accountId: string, governance: Governance, isProjectAdmin: boolean) {
+  return { accountId, canDecide: canDecide(accountId, governance), isApprover: isApprover(accountId, governance, isProjectAdmin) };
+}
+
+/**
+ * Write the current decision to the Jira project so deploy pipelines can check it
+ * (GET /rest/api/3/project/<key>/properties/greenlight.decision.<releaseId>).
+ * As the app: the caller was authorised already; best effort, never fails the save.
+ */
+async function writeBack(decision: Decision): Promise<boolean> {
+  try {
+    await jiraWriter('app')(
+      'PUT',
+      `/rest/api/3/project/${decision.projectKey}/properties/${decisionPropertyKey(decision.releaseId)}`,
+      decisionPropertyValue(decision),
+    );
+    return true;
+  } catch (error) {
+    console.warn(`Greenlight: decision write-back failed: ${error instanceof Error ? error.message : String(error)}`);
+    return false;
+  }
+}
 
 /** Append a Go / Go with risk / No-go decision (FR-5). */
 resolver.define('recordDecision', async ({ payload, context }) => {
   const projectKey = await requirePermission(payload.projectKey, 'BROWSE_PROJECTS');
   assertKeyPart('release id', payload.releaseId);
+  const governance = await repo.getGovernance(projectKey);
+  if (!canDecide(context.accountId, governance)) {
+    return { ok: false, problems: ['Only the people listed in Greenlight settings can record decisions for this project.'] };
+  }
   const verdictAtTime = verdictSnapshot(payload.verdictAtTime);
   const input = { decision: payload.decision as DecisionKind, reason: String(payload.reason ?? '') };
   const problems = validateDecision(input, verdictAtTime.level);
@@ -126,20 +168,40 @@ resolver.define('recordDecision', async ({ payload, context }) => {
     gapIdsAtTime: stringList(payload.gapIdsAtTime, /^[A-Za-z0-9:_.\-/]{1,200}$/, 1000, 'gap ids'),
     decidedBy: context.accountId,
     now: new Date().toISOString(),
+    approval: initialApproval(input.decision, verdictAtTime.level, governance),
   });
   await repo.saveDecision(decision);
-
-  // Write the current decision to the Jira project so deploy pipelines can check it
-  // (GET /rest/api/3/project/<key>/properties/greenlight.decision.<releaseId>).
-  // As the app: the decision is already authorised above; best effort, never fails the save.
-  let writtenToJira = false;
-  try {
-    await jiraWriter('app')('PUT', `/rest/api/3/project/${projectKey}/properties/${decisionPropertyKey(decision.releaseId)}`, decisionPropertyValue(decision));
-    writtenToJira = true;
-  } catch (error) {
-    console.warn(`Greenlight: decision write-back failed: ${error instanceof Error ? error.message : String(error)}`);
-  }
+  // While it waits for approval, the property says shipping is not allowed.
+  const writtenToJira = await writeBack(decision);
   return { ok: true, decision, writtenToJira };
+});
+
+/**
+ * Approve or reject a decision that needs approval. The rules (who may review,
+ * not your own decision) live in domain/governance.ts and are checked here,
+ * on the server, as the calling user.
+ */
+resolver.define('reviewDecision', async ({ payload, context }) => {
+  const projectKey = await requirePermission(payload.projectKey, 'BROWSE_PROJECTS');
+  assertKeyPart('release id', payload.releaseId);
+  if (typeof payload.decisionId !== 'string' || typeof payload.approve !== 'boolean') throw new Error('Invalid review.');
+  const note = String(payload.note ?? '').slice(0, MAX_NOTE_LENGTH);
+
+  const [decisions, governance, isAdmin] = await Promise.all([
+    repo.listDecisions(projectKey, payload.releaseId),
+    repo.getGovernance(projectKey),
+    hasPermission(projectKey, 'ADMINISTER_PROJECTS'),
+  ]);
+  const decision = decisions.find((d) => d.id === payload.decisionId);
+  if (!decision) return { ok: false, problems: ['That decision no longer exists.'] };
+  const problems = reviewProblems(decision, context.accountId, governance, isAdmin);
+  if (problems.length > 0) return { ok: false, problems };
+
+  const updated = review(decision, payload.approve, context.accountId, note, new Date().toISOString());
+  await repo.saveDecision(updated); // same key: replaces the pending record
+  // Only the release's newest decision is what pipelines read.
+  const writtenToJira = decisions[0]?.id === updated.id ? await writeBack(updated) : false;
+  return { ok: true, decision: updated, writtenToJira };
 });
 
 /** Freeze (or re-freeze) the scope of a release (FR-6). */
@@ -159,7 +221,28 @@ resolver.define('freezeScope', async ({ payload, context }) => {
 /** Settings for the settings page, plus whether the caller may edit them. */
 resolver.define('getSettings', async ({ payload }) => {
   const projectKey = await requirePermission(payload.projectKey, 'BROWSE_PROJECTS');
-  return { config: await repo.getSettings(projectKey), canEdit: await hasPermission(projectKey, 'ADMINISTER_PROJECTS') };
+  const [config, governance, canEdit] = await Promise.all([
+    repo.getSettings(projectKey),
+    repo.getGovernance(projectKey),
+    hasPermission(projectKey, 'ADMINISTER_PROJECTS'),
+  ]);
+  return { config, governance, canEdit };
+});
+
+/** Who may record and approve decisions (project or Jira admins only). */
+resolver.define('saveGovernance', async ({ payload }) => {
+  const projectKey = await requirePermission(payload.projectKey, 'ADMINISTER_PROJECTS');
+  const g = payload.governance as Governance;
+  const governance: Governance = {
+    deciders: Array.isArray(g?.deciders) ? g.deciders : [],
+    approvalRule: g?.approvalRule,
+    approvers: Array.isArray(g?.approvers) ? g.approvers : [],
+    separateApprover: g?.separateApprover,
+  };
+  const problems = validateGovernance(governance);
+  if (problems.length > 0) return { ok: false, problems };
+  await repo.saveGovernance(projectKey, governance);
+  return { ok: true, governance: await repo.getGovernance(projectKey) };
 });
 
 resolver.define('saveSettings', async ({ payload }) => {
@@ -232,6 +315,76 @@ resolver.define('refreshOutcomes', async ({ payload }) => {
   });
   const updated = await repo.listProjectDecisions(projectKey);
   return { summary, decisions: updated, calibration: calibrate(updated) };
+});
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Remember the verdict the caller just saw for a release, so the overview page
+ * can show every release without re-checking each one. Only counts and
+ * metrics are kept, never issue content.
+ */
+resolver.define('saveVerdict', async ({ payload }) => {
+  const projectKey = await requirePermission(payload.projectKey, 'BROWSE_PROJECTS');
+  assertKeyPart('release id', payload.releaseId);
+  const v = verdictSnapshot(payload.verdict);
+  const record: VerdictRecord = {
+    projectKey,
+    releaseId: payload.releaseId,
+    releaseName: String(payload.releaseName ?? '').slice(0, 100),
+    releaseDate: typeof payload.releaseDate === 'string' && ISO_DATE.test(payload.releaseDate) ? payload.releaseDate : undefined,
+    released: payload.released === true,
+    level: v.level,
+    counts: v.counts,
+    metrics: v.metrics,
+    checkedAt: new Date().toISOString(),
+  };
+  await repo.saveVerdict(record);
+  return record;
+});
+
+/** Projects the caller can browse, with their category ("department"). Up to 500. */
+async function visibleProjects(): Promise<PortfolioProject[]> {
+  const projects: PortfolioProject[] = [];
+  for (let startAt = 0; startAt < 500; startAt += 50) {
+    const page = (await jiraGetter('user')(`/rest/api/3/project/search?startAt=${startAt}&maxResults=50&orderBy=key`)) as {
+      values?: { key: string; name: string; projectCategory?: { name?: string } }[];
+      isLast?: boolean;
+    };
+    for (const p of page.values ?? []) projects.push({ key: p.key, name: p.name, category: p.projectCategory?.name });
+    if (page.isLast !== false) break;
+  }
+  return projects;
+}
+
+/**
+ * Data for the overview page: projects the caller can see, the last verdict
+ * and every decision for those projects, and which pending decisions the
+ * caller may approve. Nothing from projects the caller cannot browse.
+ */
+resolver.define('getOverview', async ({ context }) => {
+  const projects = await visibleProjects();
+  const keys = new Set(projects.map((p) => p.key));
+  const [verdicts, decisions, governance] = await Promise.all([repo.listVerdicts(), repo.listAllDecisions(), repo.listGovernance()]);
+  const mine = decisions.filter((d) => keys.has(d.projectKey));
+
+  // Which pending approvals the caller could review (admin check only where needed).
+  const pendingProjects = [...new Set(mine.filter((d) => d.approval?.status === 'pending').map((d) => d.projectKey))];
+  const reviewable: string[] = [];
+  for (const key of pendingProjects) {
+    const g = governance[key] ?? (await repo.getGovernance(key));
+    const admin = g.approvers.length === 0 ? await hasPermission(key, 'ADMINISTER_PROJECTS') : false;
+    for (const d of mine.filter((x) => x.projectKey === key && x.approval?.status === 'pending')) {
+      if (reviewProblems(d, context.accountId, g, admin).length === 0) reviewable.push(d.id);
+    }
+  }
+  return {
+    projects,
+    verdicts: verdicts.filter((v) => keys.has(v.projectKey)),
+    decisions: mine,
+    reviewable,
+    accountId: context.accountId,
+  };
 });
 
 /**

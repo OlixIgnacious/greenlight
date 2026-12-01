@@ -1,7 +1,9 @@
 /**
- * Greenlight settings (FR-10): rule configuration per project. Shown in the
- * project's settings (only project admins can open it); the resolver checks
- * the admin permission again before saving and validates every value.
+ * Greenlight settings (FR-10): rule configuration per project, plus decision
+ * approvals (who may record a ship decision, which decisions need a second
+ * person's approval, and who approves). Shown in the project's settings (only
+ * project admins can open it); the resolvers check the admin permission again
+ * before saving and validate every value.
  *
  * Plain controlled fields: UI Kit's useForm has no way to load saved values
  * into the form after it renders.
@@ -11,14 +13,20 @@ import ForgeReconciler, {
   Box,
   Button,
   ButtonGroup,
+  Heading,
   HelperMessage,
   Inline,
   Label,
+  RadioGroup,
   SectionMessage,
   Spinner,
   Stack,
   Text,
   Textfield,
+  Toggle,
+  User,
+  UserGroup,
+  UserPicker,
   xcss,
 } from '@forge/react';
 import { invoke, view } from '@forge/bridge';
@@ -61,6 +69,128 @@ const FIELDS = [
 
 const fieldBox = xcss({ maxWidth: '480px' });
 
+const APPROVAL_RULES = [
+  { name: 'approvalRule', value: 'ship_on_red', label: 'Shipping against a Red verdict (recommended)' },
+  { name: 'approvalRule', value: 'ship_not_green', label: 'Any ship decision that is not on a Green verdict' },
+  { name: 'approvalRule', value: 'none', label: 'Never' },
+];
+
+/** UserPicker's onChange gives one user, a list, or nothing: always return account ids. */
+const accountIds = (value) => (Array.isArray(value) ? value : value ? [value] : []).map((u) => u.id).filter(Boolean);
+
+/** Read-only list of people (for viewers who cannot edit). */
+const People = ({ ids, empty }) =>
+  ids.length === 0 ? (
+    <Text>{empty}</Text>
+  ) : (
+    <UserGroup>
+      {ids.map((id) => (
+        <User key={id} accountId={id} />
+      ))}
+    </UserGroup>
+  );
+
+/**
+ * Decision approvals. Saved separately from the rules so either can change
+ * without touching the other.
+ */
+const Approvals = ({ projectKey, initial, canEdit }) => {
+  const [gov, setGov] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState(null);
+
+  const save = async () => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const r = await invoke('saveGovernance', { projectKey, governance: gov });
+      setNotice(r.ok ? { ok: true, text: 'Approval settings saved.' } : { ok: false, text: r.problems.join(' ') });
+    } catch (e) {
+      setNotice({ ok: false, text: String(e?.message || e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Stack space="space.200">
+      <Heading as="h3">Decision approvals</Heading>
+      <Text>
+        Control who can record a Go / No-go decision, and which risky decisions need a second person to approve them before they count.
+        Until approved, the decision written to Jira says shipping is not allowed, so a deploy pipeline using check-ship stops.
+      </Text>
+      {notice && (
+        <SectionMessage appearance={notice.ok ? 'success' : 'error'}>
+          <Text>{notice.text}</Text>
+        </SectionMessage>
+      )}
+      <Box xcss={fieldBox}>
+        {canEdit ? (
+          <UserPicker
+            label="Who can record decisions"
+            name="deciders"
+            isMulti
+            defaultValue={gov.deciders}
+            description="Leave empty to let anyone who can see the project record decisions."
+            onChange={(v) => setGov((g) => ({ ...g, deciders: accountIds(v) }))}
+          />
+        ) : (
+          <Stack space="space.050">
+            <Label labelFor="gl-deciders">Who can record decisions</Label>
+            <People ids={gov.deciders} empty="Anyone who can see the project." />
+          </Stack>
+        )}
+      </Box>
+      <Box xcss={fieldBox}>
+        <Stack space="space.050">
+          <Label labelFor="gl-approval-rule">When is approval needed?</Label>
+          <RadioGroup
+            name="approvalRule"
+            options={APPROVAL_RULES}
+            value={gov.approvalRule}
+            isDisabled={!canEdit || busy}
+            onChange={(e) => setGov((g) => ({ ...g, approvalRule: e.target.value }))}
+          />
+          <HelperMessage>No-go never needs approval: being cautious is always allowed.</HelperMessage>
+        </Stack>
+      </Box>
+      <Box xcss={fieldBox}>
+        {canEdit ? (
+          <UserPicker
+            label="Approvers"
+            name="approvers"
+            isMulti
+            defaultValue={gov.approvers}
+            description="Leave empty to let project administrators approve."
+            onChange={(v) => setGov((g) => ({ ...g, approvers: accountIds(v) }))}
+          />
+        ) : (
+          <Stack space="space.050">
+            <Label labelFor="gl-approvers">Approvers</Label>
+            <People ids={gov.approvers} empty="Project administrators." />
+          </Stack>
+        )}
+      </Box>
+      <Inline space="space.100" alignBlock="center">
+        <Toggle
+          id="gl-separate-approver"
+          isChecked={gov.separateApprover}
+          isDisabled={!canEdit || busy}
+          onChange={(e) => setGov((g) => ({ ...g, separateApprover: e.target.checked }))}
+        />
+        <Label labelFor="gl-separate-approver">Approvers cannot approve their own decisions</Label>
+      </Inline>
+      {canEdit && (
+        <Inline>
+          <Button appearance="primary" onClick={save} isDisabled={busy}>
+            Save approval settings
+          </Button>
+        </Inline>
+      )}
+    </Stack>
+  );
+};
+
 const App = () => {
   const [projectKey, setProjectKey] = useState(null);
   const [state, setState] = useState({ status: 'loading' });
@@ -75,7 +205,7 @@ const App = () => {
       setProjectKey(key);
       const result = await invoke('getSettings', { projectKey: key });
       setForm(toForm(result.config));
-      setState({ status: 'ready', canEdit: result.canEdit, isDev: ctx.environmentType === 'DEVELOPMENT' });
+      setState({ status: 'ready', canEdit: result.canEdit, governance: result.governance, isDev: ctx.environmentType === 'DEVELOPMENT' });
     })().catch((e) => setState({ status: 'error', message: String(e?.message || e) }));
   }, []);
 
@@ -193,6 +323,7 @@ const App = () => {
           </Button>
         </ButtonGroup>
       )}
+      <Approvals projectKey={projectKey} initial={state.governance} canEdit={state.canEdit} />
     </Stack>
   );
 };

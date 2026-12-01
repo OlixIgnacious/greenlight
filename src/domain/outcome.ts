@@ -11,6 +11,7 @@
  * same way (informational: "would shipping earlier have hurt?").
  */
 import type { Decision, OutcomeStatus, Signal } from './decision';
+import { isEffective } from './governance';
 import type { Release, VerdictLevel } from './types';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -82,11 +83,12 @@ export interface Calibration {
 /**
  * Calibration summary: for each verdict level, how ship decisions turned out.
  * Uses each release's current (latest) decision only, so re-deciding a
- * release does not count it twice.
+ * release does not count it twice. Decisions still waiting for approval, or
+ * refused it, never took effect, so they are left out.
  */
 export function calibrate(decisions: Decision[]): Calibration {
   const latest = new Map<string, Decision>();
-  for (const d of decisions) {
+  for (const d of decisions.filter(isEffective)) {
     const key = `${d.projectKey}:${d.releaseId}`;
     const current = latest.get(key);
     if (!current || d.decidedAt > current.decidedAt) latest.set(key, d);

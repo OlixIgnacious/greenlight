@@ -5,6 +5,15 @@ modules:
       resolver:
         function: resolver
       title: Greenlight
+  # Overview for senior stakeholders: upcoming releases, approvals and decision
+  # quality across every project the viewer can see (Apps menu). Same Custom UI
+  # bundle as the project page; main.tsx picks the view by module key.
+  jira:globalPage:
+    - key: greenlight-overview
+      resource: main
+      resolver:
+        function: resolver
+      title: Greenlight overview
   jira:issuePanel:
     - key: greenlight-issue-panel
       resource: issue-panel

@@ -9,8 +9,8 @@ These are the answers for the Marketplace **Privacy & Security** tab, taken from
 | Does the app store End-User Data outside Atlassian products and services? | **No.** The app is built on Forge with no egress (no `external.fetch` permissions). All storage uses Forge hosted storage (KVS). |
 | Does the app process End-User Data outside Atlassian? | **No.** Processing happens in the user's browser (Forge Custom UI / UI Kit) and in Forge functions. |
 | Is the app eligible for "Runs on Atlassian"? | **Yes:** Forge-hosted, no egress, no remote back end. |
-| What End-User Data does the app store? | Atlassian account ids (decision author, scope freeze author); free-text decision reasons (up to 2,000 characters); project keys, release ids and names; issue keys; gap ids; timestamps; rule settings. No issue content, code, names or email addresses. |
-| Does the app store personal data? | **Yes, limited:** Atlassian account ids, and any personal information users type into a decision reason. |
+| What End-User Data does the app store? | Atlassian account ids (decision author, approver, scope freeze author, and the people listed as decision makers or approvers); free-text decision reasons (up to 2,000 characters) and approval notes (up to 1,000); project keys, release ids and names; issue keys; gap ids; timestamps; rule settings; each release's last verdict as counts and percentages. No issue content, code, names or email addresses. |
+| Does the app store personal data? | **Yes, limited:** Atlassian account ids, and any personal information users type into a decision reason or approval note. |
 | Does the app write data back to the Atlassian product? | **Yes:** (1) the decision to a Jira project property `greenlight.decision.<versionId>` (as the app); (2) comments and fix tickets, only when a user clicks the button (as that user). |
 | Does the app log End-User Data? | **No intentional logging.** Logs contain counts and error messages only. Error text from Jira APIs may include keys or ids. |
 | Does the app use AI or LLMs? | **No external AI.** Verdicts are computed by deterministic rules. The optional Rovo agent uses Atlassian Rovo; it reads the app's read-only tools and does not change data. |
@@ -30,13 +30,13 @@ These are the answers for the Marketplace **Privacy & Security** tab, taken from
 | How long is data kept? | Until it is deleted or the app is uninstalled. Decisions are kept on purpose, to build calibration history. |
 | What happens on uninstall? | Atlassian deletes the app's Forge storage under its Forge data retention policy. The project property stays in Jira until an admin removes it. |
 | Can customers ask for deletion? | Yes, through [support email]. Project settings can be reset in the app. |
-| GDPR / account closure | **TODO before listing:** implement Atlassian's personal data reporting for stored account ids. This needs the `report:personal-data` scope, a scheduled report through `/app/report-accounts/`, and erasing or anonymising `decidedBy` / `frozenBy` when Atlassian says to. |
+| GDPR / account closure | **TODO before listing:** implement Atlassian's personal data reporting for stored account ids. This needs the `report:personal-data` scope, a scheduled report through `/app/report-accounts/`, and erasing or anonymising `decidedBy`, `frozenBy`, `approval.reviewedBy` and the decider / approver lists when Atlassian says to. |
 
 ## Security
 
 | Question | Answer |
 |---|---|
-| Authentication and authorisation | Forge handles authentication. Every resolver checks Jira permissions (browse project; project or Jira admin for settings). The decision author comes from the Forge context, never from the client. |
+| Authentication and authorisation | Forge handles authentication. Every resolver checks Jira permissions (browse project; project or Jira admin for settings). The decision author and approver come from the Forge context, never from the client. Who may decide and approve (including "not your own decision") is enforced on the server. The overview returns data only for projects the viewer can browse. |
 | Least-privilege scopes | `read:jira-work`, `write:jira-work`, `write:project.property:jira`, `read:jira-user`, `search:confluence`, `storage:app`, `read:graph:issue:jira`, `read:graph:pull-request:external`, `read:graph:deployment:external`. Each is justified in `manifest.yml`. |
 | Encryption in transit / at rest | Provided by Atlassian for Forge (TLS; encrypted Forge storage). |
 | Third parties / sub-processors | **None** other than Atlassian. |

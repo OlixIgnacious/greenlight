@@ -5,12 +5,16 @@
  * keys, enums, timestamps and the decision reason: no issue content.
  *
  * Key schema:
- *   decision:{projectKey}:{releaseId}:{decidedAt}   append-only
+ *   decision:{projectKey}:{releaseId}:{decidedAt}   append-only (an approval updates its own record)
  *   baseline:{releaseId}
  *   settings:{projectKey}
+ *   governance:{projectKey}                         who decides and approves
+ *   verdict:{projectKey}:{releaseId}                last checked verdict (overview page)
  */
 import { DEFAULT_CONFIG, type RuleConfig } from '../domain/config';
 import type { Decision } from '../domain/decision';
+import { normalizeGovernance, type Governance } from '../domain/governance';
+import type { VerdictRecord } from '../domain/portfolio';
 import type { Baseline } from '../domain/types';
 
 export interface KeyValueStore {
@@ -90,6 +94,34 @@ export class Repository {
   async resetSettings(projectKey: string): Promise<void> {
     assertKeyPart('project key', projectKey);
     await this.store.delete(`settings:${projectKey}`);
+  }
+
+  /** Who may decide and approve in a project (defaults when never saved). */
+  async getGovernance(projectKey: string): Promise<Governance> {
+    assertKeyPart('project key', projectKey);
+    return normalizeGovernance(await this.store.get<Partial<Governance>>(`governance:${projectKey}`));
+  }
+
+  async saveGovernance(projectKey: string, governance: Governance): Promise<void> {
+    assertKeyPart('project key', projectKey);
+    await this.store.set(`governance:${projectKey}`, normalizeGovernance(governance));
+  }
+
+  /** Governance for every project that saved one (overview page). */
+  async listGovernance(): Promise<Record<string, Governance>> {
+    const rows = await this.store.list<Partial<Governance>>('governance:');
+    return Object.fromEntries(rows.map((r) => [r.key.slice('governance:'.length), normalizeGovernance(r.value)]));
+  }
+
+  /** The last verdict someone saw for a release (written by the project and overview pages). */
+  async saveVerdict(record: VerdictRecord): Promise<void> {
+    assertKeyPart('project key', record.projectKey);
+    assertKeyPart('release id', record.releaseId);
+    await this.store.set(`verdict:${record.projectKey}:${record.releaseId}`, record);
+  }
+
+  async listVerdicts(): Promise<VerdictRecord[]> {
+    return (await this.store.list<VerdictRecord>('verdict:')).map((r) => r.value);
   }
 }
 

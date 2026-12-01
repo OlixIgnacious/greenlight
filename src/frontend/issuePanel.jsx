@@ -47,6 +47,7 @@ const SEVERITY = {
   info: { appearance: 'default', label: 'INFO' },
 };
 const DECISION = { go: 'Go', go_with_risk: 'Go with risk', no_go: 'No-go' };
+const APPROVAL = { pending: ' (waiting for approval)', approved: ' (approved)', rejected: ' (rejected)' };
 
 /**
  * Other teams' releases this issue is holding up: it "blocks" an issue in
@@ -161,7 +162,9 @@ const App = () => {
       </Inline>
       <Text>
         {state.verdict.counts.blocker} blockers and {state.verdict.counts.warning} warnings across the release.
-        {state.decision ? ` Current decision: ${DECISION[state.decision.decision]}.` : ' No decision recorded yet.'}
+        {state.decision
+          ? ` Current decision: ${DECISION[state.decision.decision]}${APPROVAL[state.decision.approval?.status] ?? ''}.`
+          : ' No decision recorded yet.'}
       </Text>
 
       {state.gaps.length === 0 ? (

@@ -2,6 +2,25 @@
 
 Resolved [VERIFY] items and design choices (requirements §17.6). Newest first.
 
+## 2026-12-01 (governance): decision approvals and the stakeholder overview
+
+- **Approvals live on the decision.** A decision that needs approval gets `approval: { status: 'pending', requiredBecause }`. An approve or reject updates that same KVS record (same key), keeping the log append-only per decision. Rules are pure in `src/domain/governance.ts` and checked again in the `recordDecision` / `reviewDecision` resolvers.
+- **Defaults:**
+  - anyone with project access may decide
+  - shipping against Red needs approval
+  - with no approvers listed, project admins approve
+  - nobody approves their own decision
+
+  No-go never needs approval. Defaults apply without any setup, so the GL demo needs no configuration.
+- **Effect:** an unapproved decision writes `shipAllowed: false` (and `approval`) to the Jira project property, so `check-ship` blocks. Calibration uses the latest *effective* decision, so pending and rejected calls are left out.
+- **Overview = `jira:globalPage`** sharing the Custom UI bundle; `main.tsx` picks the view by `moduleKey`.
+- **Departments are Jira project categories**, an existing concept admins already maintain. There's no new setting.
+- **Stored verdicts, not live checks:** the overview can't run the full check for every release on load. The rate limit would hit at 4–5 calls per release, and some releases have 10k+ items. Whenever someone opens a release, its verdict is saved as counts only (`verdict:<project>:<release>`). The overview marks them out of date after 24 h and offers Check / Check all (15 at a time, 2 in parallel) in the viewer's browser.
+- **Privacy:** `getOverview` lists projects as the user (`project/search`) and drops everything else. It runs admin checks only for projects with pending approvals.
+- **Verified live (dev):**
+  - main site: GL verdicts on the overview, Check (2.3.0 → GREEN), Open → release, approval settings render
+  - demo site PLAT: departments from categories, overdue release flagged; Go with risk on Amber under the stricter rule went to *Waiting for approval*, self-approval was blocked, and after allowing self-approval in settings it was approved from the overview with a note. PLAT settings were restored to the defaults afterwards.
+
 ## 2026-12-01 (E2E fixes)
 
 See `docs/E2E.md` for the full run. Design changes from it:

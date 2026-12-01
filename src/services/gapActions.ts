@@ -8,6 +8,7 @@
  * Cloud's REST API v3 requires.
  */
 import type { Decision } from '../domain/decision';
+import { shipAllowed } from '../domain/governance';
 import type { Gap, VerdictLevel } from '../domain/types';
 
 // ---- Minimal ADF builders ----
@@ -118,7 +119,9 @@ export function decisionPropertyValue(d: Decision) {
     release: d.releaseName,
     releaseId: d.releaseId,
     decision: d.decision,
-    shipAllowed: d.decision !== 'no_go',
+    // Not while the decision waits for (or was refused) approval.
+    shipAllowed: shipAllowed(d),
+    approval: d.approval ? d.approval.status : 'not_required',
     verdict: d.verdictAtTime.level,
     againstVerdict: d.contradictedVerdict,
     blockers: d.verdictAtTime.counts.blocker,

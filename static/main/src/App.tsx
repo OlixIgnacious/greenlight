@@ -12,14 +12,14 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { view } from '@forge/bridge';
-import type { Decision } from '../../../src/domain/decision';
+import { snapshot, type Decision } from '../../../src/domain/decision';
 import { evaluate } from '../../../src/domain/evaluate';
 import type { EvidenceBundle, Release } from '../../../src/domain/types';
 import { collectEvidence } from '../../../src/providers/collect';
 import { listEpics, listReleases } from '../../../src/providers/jira';
 import type { StoredBaseline } from '../../../src/storage/repository';
 import { graphSignals } from '../../../src/services/signals';
-import { client, createFixTicket, getReleaseState, notifyGapOwners, refreshOutcomes, type ReleaseState } from './api';
+import { client, createFixTicket, getReleaseState, notifyGapOwners, refreshOutcomes, saveVerdict, type ReleaseState } from './api';
 import { DecisionPanel, ScopeBar } from './DecisionPanel';
 import { EvidenceGraph } from './EvidenceGraph';
 import { shortTime } from './format';
@@ -30,6 +30,8 @@ const CACHE_TTL_MS = 5 * 60 * 1000;
 const evidenceCache = new Map<string, { bundle: EvidenceBundle; at: number }>();
 /** Releases whose outcomes this browser already re-checked this session. */
 const outcomeChecked = new Set<string>();
+/** Verdicts already saved for the overview page this session ("release:level:counts"), to avoid repeat writes. */
+const verdictSaved = new Set<string>();
 
 type Load =
   | { status: 'loading' }
@@ -137,10 +139,33 @@ export function App() {
       .catch(() => outcomeChecked.delete(release.id));
   }, [load, ctx, release]);
 
+  // Remember the verdict for the overview page (versions only; epics are not on it).
+  useEffect(() => {
+    if (!evaluation || !ctx || !release || release.kind === 'epic') return;
+    const { verdictAtTime } = snapshot(evaluation);
+    const key = `${release.id}:${verdictAtTime.level}:${JSON.stringify(verdictAtTime.counts)}`;
+    if (verdictSaved.has(key)) return;
+    verdictSaved.add(key);
+    saveVerdict({
+      projectKey: ctx.projectKey,
+      releaseId: release.id,
+      releaseName: release.name,
+      releaseDate: release.releaseDate,
+      released: release.released,
+      verdict: verdictAtTime,
+    }).catch(() => verdictSaved.delete(key));
+  }, [evaluation, ctx, release]);
+
   const setBaseline = (baseline: StoredBaseline) =>
     setLoad((l) => (l.status === 'ready' ? { ...l, state: { ...l.state, baseline } } : l));
   const addDecision = (decision: Decision) =>
     setLoad((l) => (l.status === 'ready' ? { ...l, state: { ...l.state, decisions: [decision, ...l.state.decisions] } } : l));
+  const replaceDecision = (decision: Decision) =>
+    setLoad((l) =>
+      l.status === 'ready'
+        ? { ...l, state: { ...l.state, decisions: l.state.decisions.map((d) => (d.id === decision.id ? decision : d)) } }
+        : l,
+    );
 
   if (startError) return <div className="page"><div className="banner banner--error">{startError}</div></div>;
   if (!releases) return <div className="page"><p className="muted">Loading releases…</p></div>;
@@ -250,7 +275,10 @@ export function App() {
             release={release}
             evaluation={evaluation}
             decisions={load.state.decisions}
+            governance={load.state.governance}
+            viewer={load.state.viewer}
             onRecorded={addDecision}
+            onReviewed={replaceDecision}
           />
           <ScopeBar
             projectKey={ctx.projectKey}

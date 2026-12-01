@@ -157,6 +157,8 @@ function describeDecision(d: Decision) {
     decision: DECISION_LABELS[d.decision],
     verdictAtTheTime: d.verdictAtTime.level.toUpperCase(),
     againstVerdict: d.contradictedVerdict,
+    // "not_required", or whether a required approval is pending, approved or rejected.
+    approval: d.approval?.status ?? 'not_required',
     reason: d.reason,
     decidedAt: d.decidedAt,
     outcome: d.outcome.status,

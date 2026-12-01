@@ -165,3 +165,24 @@ textarea { width: 100%; resize: vertical; }
 .pill--verdict-amber { background: var(--gl-warn-bg); color: var(--gl-warn); }
 .pill--seeded { background: var(--ds-background-discovery, #f3f0ff); color: var(--ds-text-discovery, #5e4db2); margin-left: 6px; }
 .button--small { padding: 2px 8px; font-size: 12px; }
+
+/* Approvals */
+.pill--approval-pending { background: var(--gl-warn-bg); color: var(--gl-warn); margin-left: 6px; }
+.pill--approval-approved { background: var(--gl-ok-bg); color: var(--gl-ok); margin-left: 6px; }
+.pill--approval-rejected { background: var(--gl-danger-bg); color: var(--gl-danger); margin-left: 6px; }
+.approval-box { border: 1px solid var(--gl-warn-border); background: var(--gl-warn-bg); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.approval-box p { margin: 0; }
+.approval-note { margin: 0; color: var(--gl-warn); }
+
+/* Overview (global page) */
+.verdict-counts { gap: 6px; flex-wrap: wrap; padding: 6px 0; }
+.metric--attention { border-color: var(--gl-warn-border); background: var(--gl-warn-bg); }
+.approvals { display: flex; flex-direction: column; gap: 12px; }
+.approval-item { border-bottom: 1px solid var(--gl-border); padding-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+.approval-item:last-child { border-bottom: none; padding-bottom: 0; }
+.note-input { flex: 1; min-width: 160px; padding: 6px 8px; border: 1px solid var(--gl-border); border-radius: 4px; background: var(--gl-raised); color: var(--gl-text); font: inherit; }
+.table td.actions { white-space: nowrap; }
+.table td.actions .button + .button { margin-left: 6px; }
+.dept-row td { background: var(--gl-neutral-bg); }
+.project-row td:first-child { padding-left: 20px; }
+.warn-text { color: var(--gl-warn); }

@@ -30,7 +30,9 @@ Greenlight stores the following in Forge hosted storage for your site:
 | Data | Purpose |
 |---|---|
 | Ship decisions: decision type, the reason typed by the user, release id and name, verdict and gap ids at that time, timestamp, outcome signals (issue keys or deployment ids) | Decision history and calibration |
-| Atlassian account id of the person who recorded a decision or froze a release's scope | Show who made the decision |
+| Atlassian account id of the person who recorded a decision or froze a release's scope, and of anyone who approved or rejected a decision | Show who made and approved the decision |
+| Approval settings: the account ids of people allowed to record and approve decisions, and an optional note typed by an approver | Decision approvals |
+| Each release's last checked verdict: release id and name, release date, verdict level, gap counts and coverage percentages, time checked | The company-wide overview page |
 | Scope freeze: release id, work item keys, timestamp | Detect scope changes (rule G7) |
 | Project settings: rule thresholds and names | Configure the rules |
 | Operational records: which gap notifications and fix tickets were already created, and when the app last updated an issue | Avoid duplicates; keep the app's own updates from hiding stale items |
@@ -62,7 +64,7 @@ The optional Greenlight Rovo agent uses Atlassian Rovo, which is governed by Atl
 
 ## Personal data and your rights
 
-The personal data Greenlight stores is limited to Atlassian account ids and any personal information users choose to type into decision reasons.
+The personal data Greenlight stores is limited to Atlassian account ids and any personal information users choose to type into decision reasons or approval notes.
 
 When an Atlassian account is closed, we handle the erasure through Atlassian's personal data reporting process. [TODO: the app does not do this yet. Implement personal data reporting before publishing this sentence.]
 

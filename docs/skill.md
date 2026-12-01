@@ -39,6 +39,7 @@ All tools are **read-only** and run **as the calling user**, so results respect 
 - In history:
   - `outcome` is `good`, `bad` or `pending`, and `outcomeSignals` holds the bugs, incidents or failed deployments behind a bad outcome.
   - `againstVerdict: true` means the team shipped on Red or stopped on Green.
+  - `approval` is `not_required`, `pending`, `approved` or `rejected`. A pending or rejected decision does not count yet, and pipelines will not ship on it.
   - `seededDemoData: true` marks demo records. Say so if you quote them.
 
 ## Answering well
