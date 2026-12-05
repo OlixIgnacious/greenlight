@@ -1,6 +1,6 @@
 # Greenlight support
 
-**Email:** [support email]
+**Email:** the GitHub issues page (https://github.com/OlixIgnacious/greenlight/issues)
 **Security issues:** [security email] (please do not post them publicly)
 **Documentation:** [documentation URL]
 
@@ -42,4 +42,4 @@ Greenlight checks the first 500 work items in a release and shows a banner when 
 
 ## Feature requests
 
-Email [support email] with "Feature request" in the subject.
+Email the GitHub issues page (https://github.com/OlixIgnacious/greenlight/issues) with "Feature request" in the subject.

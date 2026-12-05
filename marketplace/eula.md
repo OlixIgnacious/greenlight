@@ -1,7 +1,7 @@
 # Greenlight end user terms
 
-**Effective date:** [effective date]
-**Provider:** [Vendor name] ("we", "us")
+**Effective date:** 5 December 2026
+**Provider:** Ashwini Sharma ("we", "us")
 
 These terms govern your use of the Greenlight app for Jira ("the app"). By installing or using the app, you ("you", the customer organisation and its users) agree to them. If you do not agree, do not install or use the app.
 
@@ -63,4 +63,4 @@ These terms are governed by the laws of [governing law], without regard to confl
 
 ## Contact
 
-[Vendor name], [support email]
+Ashwini Sharma, the GitHub issues page (https://github.com/OlixIgnacious/greenlight/issues)

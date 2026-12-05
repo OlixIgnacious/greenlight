@@ -1,8 +1,8 @@
 # Greenlight privacy policy
 
-**Effective date:** [effective date]
-**Provider:** [Vendor name] ("we", "us")
-**Contact:** [support email]
+**Effective date:** 5 December 2026
+**Provider:** Ashwini Sharma ("we", "us")
+**Contact:** the GitHub issues page (https://github.com/OlixIgnacious/greenlight/issues)
 
 This policy explains what data the Greenlight app for Jira ("Greenlight", "the app") processes, where it is kept, and your choices. It applies only to Greenlight. Your use of Atlassian products is covered by Atlassian's own privacy policy.
 
@@ -71,7 +71,7 @@ The personal data Greenlight stores is limited to Atlassian account ids and any 
 
 When an Atlassian account is closed, we handle the erasure through Atlassian's personal data reporting process. [TODO: the app does not do this yet. Implement personal data reporting before publishing this sentence.]
 
-To access, correct or delete data, contact your site administrator or email us at [support email]. Because we cannot access your site's data directly, a request may need your administrator's help.
+To access, correct or delete data, contact your site administrator or email us at the GitHub issues page (https://github.com/OlixIgnacious/greenlight/issues). Because we cannot access your site's data directly, a request may need your administrator's help.
 
 ## Children
 
@@ -83,4 +83,4 @@ We will post changes to this policy at this address and update the effective dat
 
 ## Contact
 
-[Vendor name], [support email]
+Ashwini Sharma, the GitHub issues page (https://github.com/OlixIgnacious/greenlight/issues)
