@@ -10,10 +10,23 @@ Paste each section into the matching field of "Enter a Submission". Items in **[
 | Tagline (60 characters) | Ship on evidence: a verdict, a decision, a track record |
 | Category | Apps for Software Teams |
 | Bonus prizes | Best apps with Teamwork Graph integration · Best Agents (Rovo) |
-| Video (public YouTube, 3:08) | https://youtu.be/r7owDXsyxJw |
+| Video (public YouTube, 3:05) | https://youtu.be/r7owDXsyxJw |
 | Installation link | **[from the developer console: Distribution → "Start sharing your app"]** (console page: https://developer.atlassian.com/console/myapps/6181f869-9fb9-4630-b63e-995ddecc0518/manage/distribution) |
 | Source code | https://github.com/OlixIgnacious/greenlight (public, MIT) |
 | Built with | Atlassian Forge, Jira, Teamwork Graph, Rovo agent, Confluence (optional), TypeScript, React, Vite, Vitest |
+
+## "Try it out" links (add each with "add another link")
+
+| Label | URL |
+|---|---|
+| Install Greenlight on your Jira site | **[installation link: developer console → Distribution → "Start sharing your app"]** |
+| Source code (MIT) | https://github.com/OlixIgnacious/greenlight |
+| Judge guide (10-minute tour) | https://github.com/OlixIgnacious/greenlight/blob/main/docs/JUDGES.md |
+| Demo video | https://youtu.be/r7owDXsyxJw |
+
+## "Built with" tags (limit 25)
+
+`atlassian-forge`, `jira`, `teamwork-graph`, `rovo`, `rovo-agent`, `confluence`, `typescript`, `javascript`, `react`, `vite`, `vitest`, `forge-storage`, `jira-rest-api`
 
 ## Elevator pitch (one paragraph)
 
