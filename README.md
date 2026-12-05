@@ -10,9 +10,9 @@ Greenlight answers that question from connected context across Jira, the Atlassi
 
 ![Atlassian Forge](https://img.shields.io/badge/Atlassian-Forge-0052CC?logo=atlassian&logoColor=white)
 ![Teamwork Graph](https://img.shields.io/badge/Teamwork%20Graph-persisted%20Cypher-6554C0)
-![Rovo](https://img.shields.io/badge/Rovo-agent%20%2B%20MCP%20tools-8F7EE7)
+![Rovo](https://img.shields.io/badge/Rovo-agent-8F7EE7)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-139%20passing-2EA44F)
+![Tests](https://img.shields.io/badge/tests-143%20passing-2EA44F)
 ![Egress](https://img.shields.io/badge/egress-none-2EA44F)
 
 *Built for Atlassian Codegeist 2026: Apps for Software Teams*

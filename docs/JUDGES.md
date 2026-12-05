@@ -33,7 +33,7 @@ It needs Jira administrator permission, because it creates projects. It is safe 
 | **Issue panel** | Open any work item in `GLS`, click the **Apps** icon under the title, choose **Greenlight** | Jira hides a newly installed app's panel until it is opened once. It shows the release verdict and the gaps that involve this item. On the blocking item in `GLP` it warns that it holds up another team's release. |
 | **Settings** | **Project settings → Apps → Greenlight** | The rule thresholds (stale days, warnings before Amber, production environment names, scope-creep limit) and who may decide or approve. |
 | **Rovo agent** | Open the Greenlight page for release 2.4.0 of `GLS`, then **Ask Rovo → agent picker → Greenlight** (needs Rovo on the site) | Ask "What is blocking this release?". The agent reads the page, calls Greenlight's tools and answers from the same rule engine: RED, with the G1, G5 and G7 blockers and a link to each item. It cannot record decisions, by design. |
-| **MCP tools** | Any MCP client connected to the Atlassian MCP server | `get-release-readiness`, `list-release-gaps`, `get-decision-history`, all read-only. `docs/skill.md` tells external agents when to use them. |
+| **MCP tools** (optional) | Not part of this tour | The same three read-only actions (`get-release-readiness`, `list-release-gaps`, `get-decision-history`) are also declared as Atlassian MCP tools. The Rovo agent above uses these actions, so that is the way to try them. `docs/skill.md` tells external agents when to use them. |
 
 ## 4. Design choices worth knowing
 
