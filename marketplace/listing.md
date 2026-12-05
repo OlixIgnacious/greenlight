@@ -4,7 +4,6 @@ This is the copy and assets for the Atlassian Marketplace listing form. Before s
 - `[Vendor name]`
 - `[support email]`
 - `[website]`
-- `India`
 - `[effective date]`
 
 Check each field against the character limits shown in the listing form.
