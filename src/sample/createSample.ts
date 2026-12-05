@@ -93,8 +93,8 @@ const ISSUES: IssueSpec[] = [
 
 /** Requirement pages for release 2.4.0. The first is implemented by an item; the second by none (G1). */
 const REQUIREMENTS = [
-  { title: 'REQ: Refunds in order history', url: 'https://example.com/greenlight-sample/requirements/refunds-in-order-history' },
-  { title: 'REQ: Buy now, pay later', url: 'https://example.com/greenlight-sample/requirements/buy-now-pay-later' },
+  { title: 'REQ: Refunds in order history', url: 'https://github.com/OlixIgnacious/greenlight/blob/main/docs/sample-requirements.md#refunds-in-order-history' },
+  { title: 'REQ: Buy now, pay later', url: 'https://github.com/OlixIgnacious/greenlight/blob/main/docs/sample-requirements.md#buy-now-pay-later' },
 ];
 
 export interface SampleResult {
