@@ -71,7 +71,7 @@ The personal data Greenlight stores is limited to Atlassian account ids and any 
 
 When an Atlassian account is closed, we handle the erasure through Atlassian's personal data reporting process. [TODO: the app does not do this yet. Implement personal data reporting before publishing this sentence.]
 
-To access, correct or delete data, contact your site administrator or email us at the GitHub issues page (https://github.com/OlixIgnacious/greenlight/issues). Because we cannot access your site's data directly, a request may need your administrator's help.
+To access, correct or delete data, contact your site administrator or open an issue at (https://github.com/OlixIgnacious/greenlight/issues). Because we cannot access your site's data directly, a request may need your administrator's help.
 
 ## Children
 
@@ -83,4 +83,4 @@ We will post changes to this policy at this address and update the effective dat
 
 ## Contact
 
-Ashwini Sharma, the GitHub issues page (https://github.com/OlixIgnacious/greenlight/issues)
+Ashwini Sharma, https://github.com/OlixIgnacious/greenlight/issues

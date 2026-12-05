@@ -63,4 +63,4 @@ These terms are governed by the laws of [governing law], without regard to confl
 
 ## Contact
 
-Ashwini Sharma, the GitHub issues page (https://github.com/OlixIgnacious/greenlight/issues)
+Ashwini Sharma, https://github.com/OlixIgnacious/greenlight/issues
