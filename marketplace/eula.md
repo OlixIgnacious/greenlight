@@ -59,7 +59,7 @@ We may update these terms. We will post the new version at this address and upda
 
 ## 12. Governing law
 
-These terms are governed by the laws of [governing law], without regard to conflict-of-laws rules.
+These terms are governed by the laws of India, without regard to conflict-of-laws rules.
 
 ## Contact
 
