@@ -7,6 +7,7 @@
  * respect that user's permissions. Writes (recording decisions) are
  * deliberately NOT exposed: they stay in the UI behind an explicit human action.
  */
+import { pickRelease } from './match';
 import api, { assumeTrustedRoute } from '@forge/api';
 import type { Decision } from '../domain/decision';
 import type { OwnTouch } from '../domain/touches';
@@ -68,7 +69,8 @@ async function findRelease(projectKey: string, versionName?: string): Promise<{ 
   const available = releases.map((r) => r.name);
   if (!versionName) return { release: releases.find((r) => !r.released) ?? releases[0], available };
   const wanted = versionName.trim().toLowerCase();
-  const version = releases.find((r) => r.name.toLowerCase() === wanted);
+  // By name, or by release id (the number in a Greenlight page URL).
+  const version = pickRelease(releases, wanted);
   if (version || !/^[a-z][a-z0-9_]*-\d+$/.test(wanted)) return { release: version, available };
   const epics = await listEpics(userClient, projectKey, 100);
   return { release: epics.find((e) => e.epicKey?.toLowerCase() === wanted), available: [...available, ...epics.map((e) => e.epicKey!)] };
@@ -176,7 +178,7 @@ export async function getDecisionHistory(payload: ActionPayload) {
   let decisions = await repo.listProjectDecisions(projectKey);
   if (payload.versionName) {
     const wanted = payload.versionName.trim().toLowerCase();
-    decisions = decisions.filter((d) => d.releaseName.toLowerCase() === wanted);
+    decisions = decisions.filter((d) => d.releaseName.toLowerCase() === wanted || d.releaseId === wanted);
   }
   const calibration = calibrate(decisions);
   return {

@@ -68,7 +68,7 @@ Forge, TypeScript (strict), Custom UI (React + Vite) for the project page and ov
 
 ## Accomplishments
 
-An auditable verdict with evidence, a real approval and separation-of-duties flow enforced on the server, a CI gate, a calibration view that shows whether ship decisions improve, and a first-run experience that works on a site with no data. 139 tests, least-privilege scopes, personal data reporting and a Marketplace-ready listing pack.
+An auditable verdict with evidence, a real approval and separation-of-duties flow enforced on the server, a CI gate, a calibration view that shows whether ship decisions improve, and a first-run experience that works on a site with no data. 143 tests, least-privilege scopes, personal data reporting and a Marketplace-ready listing pack.
 
 ## What we learned
 
@@ -91,6 +91,6 @@ Paste the contents of `docs/JUDGES.md` here, or the short version:
 3. Explore the verdict, evidence graph and gaps. Record **Go** (a reason is required, then it waits for approval).
 4. On a one-person site: **Project settings (GLS) → Apps → Greenlight → Decision approvals →** turn off *Approvers cannot approve their own decisions*, then approve from **Apps → Greenlight overview**.
 5. Open a work item in GLS, click the **Apps** icon under the title, choose **Greenlight**.
-6. Rovo: **Ask Rovo → Greenlight**, "Is the next release safe to ship?" with project key GLS.
+6. Rovo: on the release 2.4.0 page of GLS, **Ask Rovo → Greenlight**, "What is blocking this release?".
 
 Full table in `docs/JUDGES.md`.
