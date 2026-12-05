@@ -34,7 +34,7 @@ Every release ends with the question "can we ship?", and the answer usually come
 
 ## Inspiration
 
-A release manager asks "is this safe to ship?" and gets a mix of gut feel and screenshots. Jira's release page has no overall verdict. Release-note apps describe a release instead of judging it. AI summaries are not repeatable enough to audit. And nobody checks afterwards whether the decision was right, so teams never learn how good their ship calls are. We wanted one place that answers the question from evidence, records the answer, and closes the loop.
+A release manager asks "is this safe to ship?" and gets a mix of gut feel and screenshots. Jira's release page has no overall verdict. Release-note apps describe a release instead of judging it. AI summaries are not repeatable enough to audit. And nobody checks afterwards whether the decision was right, so teams never learn how good their ship calls are. I wanted one place that answers the question from evidence, records the answer, and closes the loop.
 
 ## What it does
 
@@ -51,7 +51,7 @@ Greenlight closes the loop: **evidence → verdict → decision → outcome → 
 - **Honest about missing data.** With no code tool connected, Greenlight runs its Jira checks and lists the checks it skipped. It never turns missing data into a false gap or a false pass.
 - **Try it in a minute.** One button creates two sample projects, a messy release, past decisions and a cross-team blocker, with no scripts and no code tool.
 
-## How we built it
+## How I built it
 
 Forge, in TypeScript (strict). The rule engine is pure functions, covered by 143 unit tests. The project page and overview are Custom UI (React + Vite); the issue panel and settings are UI Kit. Decisions, approvals, scope freezes and settings live in Forge key-value storage. Two scheduled triggers run: a daily outcome check and a weekly personal data report to Atlassian.
 
@@ -82,7 +82,7 @@ Forge, in TypeScript (strict). The rule engine is pure functions, covered by 143
 
 An auditable verdict with evidence; a real approval and separation-of-duties flow enforced on the server; a CI gate; a calibration view that shows whether ship decisions improve; and a first run that works on a site with no data. 143 tests, least-privilege scopes, personal data reporting, and a Marketplace-ready listing pack.
 
-## What we learned
+## What I learned
 
 Deterministic rules with honest degradation earn more trust than a clever summary. A missing data source has to become a visible "skipped check", never a false gap. And an agent is most useful when it can explain a decision but is not allowed to make one.
 
