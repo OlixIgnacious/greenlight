@@ -22,6 +22,7 @@ import type { StoredBaseline } from '../../../src/storage/repository';
 import { graphSignals } from '../../../src/services/signals';
 import { client, createFixTicket, getReleaseState, notifyGapOwners, refreshOutcomes, saveVerdict, type ReleaseState } from './api';
 import { DecisionPanel, ScopeBar } from './DecisionPanel';
+import { SampleSetup } from './SampleSetup';
 import { EvidenceGraph } from './EvidenceGraph';
 import { shortTime } from './format';
 import { History } from './History';
@@ -179,6 +180,7 @@ export function App() {
         <p className="muted">
           Greenlight checks Jira releases (fix versions). Create a version on this project's Releases page and add work items to it.
         </p>
+        <SampleSetup />
       </div>
     );
   }

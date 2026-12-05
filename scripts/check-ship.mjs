@@ -50,6 +50,12 @@ if (!propRes.ok) {
   process.exit(2);
 }
 const d = (await propRes.json()).value;
+// A demo reset leaves a "cleared" marker (the app cannot delete properties without an extra scope):
+// treat it, or any value without a decision, like a missing property.
+if (!d || d.cleared || !d.decision) {
+  console.log(`✗ ${projectKey} ${versionName}: no Greenlight decision recorded. Record Go / No-go on the Greenlight page first.`);
+  process.exit(1);
+}
 const label = { go: 'Go', go_with_risk: 'Go with risk', no_go: 'No-go' }[d.decision] ?? d.decision;
 const approval = { pending: ', waiting for approval', approved: ', approved', rejected: ', approval rejected' }[d.approval] ?? '';
 const line = `${projectKey} ${versionName}: ${label}${approval} (verdict ${d.verdict.toUpperCase()}, ${d.blockers} blockers, ${d.warnings} warnings), decided ${d.decidedAt}${d.reason ? ` — "${d.reason}"` : ''}`;

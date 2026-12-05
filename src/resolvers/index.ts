@@ -291,6 +291,23 @@ resolver.define('freezeScope', async ({ payload, context }) => {
   return baseline;
 });
 
+/**
+ * Label that scripts/seed-jira.mjs puts on every issue it creates. A project
+ * carrying it is a demo project; nothing else may receive demo history.
+ */
+const DEMO_LABEL = 'greenlight-demo';
+
+/** True when the project holds at least one issue labelled as demo data. */
+async function isDemoProject(projectKey: string): Promise<boolean> {
+  try {
+    const jql = encodeURIComponent(`project = "${projectKey}" AND labels = "${DEMO_LABEL}"`);
+    const page = (await jiraGetter('user')(`/rest/api/3/search/jql?jql=${jql}&fields=summary&maxResults=1`)) as { issues?: unknown[] };
+    return (page.issues ?? []).length > 0;
+  } catch {
+    return false; // when in doubt, treat the project as real and offer no demo tools
+  }
+}
+
 /** Settings for the settings page, plus whether the caller may edit them. */
 resolver.define('getSettings', async ({ payload }) => {
   const projectKey = await requirePermission(payload.projectKey, 'BROWSE_PROJECTS');
@@ -299,7 +316,9 @@ resolver.define('getSettings', async ({ payload }) => {
     repo.getGovernance(projectKey),
     hasPermission(projectKey, 'ADMINISTER_PROJECTS'),
   ]);
-  return { config, governance, canEdit };
+  // Only admins are offered the demo tools, and only on demo projects.
+  const demoAvailable = canEdit && (await isDemoProject(projectKey));
+  return { config, governance, canEdit, demoAvailable };
 });
 
 /** Who may record and approve decisions (project or Jira admins only). */
@@ -468,13 +487,15 @@ resolver.define('getOverview', async ({ context }) => {
 /**
  * DEMO DATA: write labelled past decisions and a backdated scope freeze for the
  * GL demo (see src/demo/demoHistory.ts), then compute their outcomes from real
- * Jira data. Development environment and project admins only.
+ * Jira data. Project admins only, and only in a project that holds issues
+ * labelled as demo data, so a real project can never receive made-up decisions
+ * (in any environment).
  */
 resolver.define('seedDemoHistory', async ({ payload, context }) => {
-  if (getAppContext().environmentType !== 'DEVELOPMENT') {
-    throw new Error('Demo history can only be loaded in the development environment.');
-  }
   const projectKey = await requirePermission(payload.projectKey, 'ADMINISTER_PROJECTS');
+  if (!(await isDemoProject(projectKey))) {
+    throw new Error(`Demo history can only be loaded in a demo project (one with issues labelled "${DEMO_LABEL}").`);
+  }
   const jiraGet = jiraGetter('user');
   const result = await seedDemoHistory({ repo, jiraGet, projectKey, accountId: context.accountId, now: new Date().toISOString() });
   const decisions = (await repo.listProjectDecisions(projectKey)).filter((d) => d.seeded);
@@ -487,6 +508,40 @@ resolver.define('seedDemoHistory', async ({ payload, context }) => {
     siteBase: await siteBase('user'),
   });
   return { ...result, outcomesUpdated: summary.decisionsUpdated, outcomeErrors: summary.errors };
+});
+
+/**
+ * DEMO DATA: wipe a demo project's recorded decisions, scope freezes and last
+ * verdicts, plus the decision properties that pipelines read, so the demo can
+ * start again from "no decision yet". Project admins and demo projects only.
+ */
+resolver.define('resetDemoData', async ({ payload }) => {
+  const projectKey = await requirePermission(payload.projectKey, 'ADMINISTER_PROJECTS');
+  if (!(await isDemoProject(projectKey))) {
+    throw new Error(`Demo data can only be reset in a demo project (one with issues labelled "${DEMO_LABEL}").`);
+  }
+  const versions = (await jiraGetter('user')(`/rest/api/3/project/${encodeURIComponent(projectKey)}/versions`)) as { id: string }[];
+  const releaseIds = versions.map((v) => String(v.id));
+  const decisionsRemoved = await repo.clearReleaseState(projectKey, releaseIds);
+  let propertiesRemoved = 0;
+  const propertyErrors: string[] = [];
+  for (const releaseId of releaseIds) {
+    try {
+      // Overwrite instead of delete: deleting a project property needs another
+      // scope, and Greenlight keeps its scopes minimal. Pipelines read "cleared"
+      // as "no decision" (scripts/check-ship.mjs). Only releases that have a
+      // property are touched, so a project that never decided stays untouched.
+      const key = decisionPropertyKey(releaseId);
+      const existing = await jiraGetter('app')(`/rest/api/3/project/${projectKey}/properties/${key}`).catch(() => undefined);
+      if (!existing) continue;
+      await jiraWriter('app')('PUT', `/rest/api/3/project/${projectKey}/properties/${key}`, { cleared: true, clearedAt: new Date().toISOString() });
+      propertiesRemoved += 1;
+    } catch (error) {
+      propertyErrors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  if (propertyErrors.length > 0) console.warn(`Greenlight: could not remove ${propertyErrors.length} decision properties: ${propertyErrors[0]}`);
+  return { decisionsRemoved, propertiesRemoved, propertyErrors: propertyErrors.slice(0, 3) };
 });
 
 // ---- Acting on gaps ----

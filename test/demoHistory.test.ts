@@ -15,7 +15,7 @@ function fakeJira(versionNames: string[]) {
   return { jiraGet, searches };
 }
 
-describe('seedDemoHistory (development-only demo data)', () => {
+describe('seedDemoHistory (demo-project data)', () => {
   it('writes labelled, backdated decisions and a seeded freeze, once', async () => {
     const repo = new Repository(new MemoryStore());
     const { jiraGet, searches } = fakeJira(['2.0.0', '2.1.0', '2.2.0', '2.4.0']);
@@ -39,5 +39,25 @@ describe('seedDemoHistory (development-only demo data)', () => {
     const { jiraGet } = fakeJira(['2.2.0']);
     const result = await seedDemoHistory({ repo, jiraGet, projectKey: 'GL', accountId: 'acc', now: NOW });
     expect(result.missingVersions).toEqual(['2.0.0', '2.1.0', '2.4.0']);
+  });
+});
+
+describe('clearReleaseState', () => {
+  it('removes seeded decisions, freezes and verdicts, and keeps settings', async () => {
+    const repo = new Repository(new MemoryStore());
+    const { jiraGet } = fakeJira(['2.0.0', '2.1.0', '2.2.0', '2.3.0', '2.4.0']);
+    await seedDemoHistory({ repo, jiraGet, projectKey: 'GL', accountId: 'acc-1', now: NOW });
+    await repo.saveSettings('GL', { ...(await repo.getSettings('GL')), staleDays: 3 });
+    await repo.saveVerdict({ projectKey: 'GL', releaseId: '104' } as never);
+    expect(await repo.listProjectDecisions('GL')).toHaveLength(3);
+    expect(await repo.getBaseline('104')).toBeDefined();
+
+    const removed = await repo.clearReleaseState('GL', ['100', '101', '102', '103', '104']);
+
+    expect(removed).toBe(3);
+    expect(await repo.listProjectDecisions('GL')).toHaveLength(0);
+    expect(await repo.getBaseline('104')).toBeUndefined();
+    expect(await repo.listVerdicts()).toHaveLength(0);
+    expect((await repo.getSettings('GL')).staleDays).toBe(3);
   });
 });

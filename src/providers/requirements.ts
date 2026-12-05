@@ -5,7 +5,7 @@
  *      Related work) whose category matches the configured requirements
  *      category (default "requirements"). Any URL works.
  *   2. Confluence (optional extra): pages labelled with the requirements
- *      category ("requirements") AND the release label ("release-2-4-0" for
+ *      category ("requirements") AND the release label ("release-gl-2-4-0" for
  *      2.4.0). Used only when Greenlight is also installed in Confluence; if
  *      the Confluence call fails, Jira alone is used.
  *
@@ -56,14 +56,22 @@ export function docKey(url: string): string {
   return url.split(/[?#]/)[0]!.replace(/\/+$/, '').toLowerCase();
 }
 
+/** Confluence labels allow only letters, digits, "_" and "-", in lower case. */
+function slug(text: string): string {
+  return text.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
 /**
- * Confluence label for a release: "release-" + the name with anything other
- * than letters, digits, "_" and "-" turned into "-" (Confluence labels can't
- * contain dots or spaces). "2.4.0" -> "release-2-4-0".
+ * Confluence label for a release: "release-" + the project key + the release
+ * name, each reduced to what a label allows ("." and spaces become "-").
+ * Release 2.4.0 of project GL is "release-gl-2-4-0".
+ *
+ * The project key is part of the label on purpose: two projects can both have a
+ * release called "2.4.0", and without it they would share each other's
+ * requirement pages (and each other's G1 gaps).
  */
-export function releaseLabel(releaseName: string): string {
-  const slug = releaseName.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
-  return `release-${slug}`;
+export function releaseLabel(projectKey: string, releaseName: string): string {
+  return `release-${slug(projectKey)}-${slug(releaseName)}`;
 }
 
 /** Confluence labels are lower-case without spaces; same normalisation for the category label. */
@@ -98,7 +106,7 @@ async function relatedWorkDocs(client: ProviderClient, release: Release, config:
 
 async function confluenceDocs(client: ProviderClient, release: Release, config: RuleConfig, siteUrl?: string): Promise<RequirementDoc[] | null> {
   if (!client.confluenceGet) return null;
-  const cql = `type = page AND label = "${categoryLabel(config.requirementLabel)}" AND label = "${releaseLabel(release.name)}"`;
+  const cql = `type = page AND label = "${categoryLabel(config.requirementLabel)}" AND label = "${releaseLabel(release.projectKey, release.name)}"`;
   try {
     const res = (await client.confluenceGet(`/wiki/rest/api/search?cql=${encodeURIComponent(cql)}&limit=50`)) as ConfluenceSearch;
     // Through Forge, `_links.base` can be the API gateway, which a browser cannot open:
@@ -112,7 +120,7 @@ async function confluenceDocs(client: ProviderClient, release: Release, config: 
         id: `confluence-page:${r.content!.id}`,
         url: `${base}${r.content!._links?.webui ?? ''}`,
         title: r.content!.title ?? 'Requirement page',
-        label: releaseLabel(release.name),
+        label: releaseLabel(release.projectKey, release.name),
         linkedWorkItemKeys: [],
       }));
   } catch {

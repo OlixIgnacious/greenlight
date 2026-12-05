@@ -1,5 +1,5 @@
 /**
- * DEMO DATA, development environment only.
+ * DEMO DATA, demo projects only.
  *
  * Writes clearly labelled (seeded: true) past ship decisions for the GL demo
  * releases, plus a backdated scope freeze for 2.4.0, so the History and
@@ -7,8 +7,9 @@
  * seeded: they are computed by the normal outcome check from real Jira data
  * (e.g. the bugs filed against 2.2.0).
  *
- * The resolver that calls this refuses to run outside the DEVELOPMENT
- * environment, so a production install (what judges get) can never write it.
+ * The resolver that calls this refuses to run unless the project holds issues
+ * labelled "greenlight-demo" (which scripts/seed-jira.mjs adds), so a real
+ * project can never receive made-up decisions, in any environment.
  * Requires the Jira side from scripts/seed-jira.mjs.
  */
 import { buildDecision, type Decision, type DecisionKind, type VerdictSnapshot } from '../domain/decision';

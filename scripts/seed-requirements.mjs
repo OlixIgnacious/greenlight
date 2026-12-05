@@ -66,7 +66,7 @@ const REQUIREMENTS = [
     linkedFrom: ['240-5', '240-9'],
   },
   {
-    // Confluence-only: found by its labels (requirements + release-2-4-0), not listed in the release's related work.
+    // Confluence-only: found by its labels (requirements + release-gl-2-4-0), not listed in the release's related work.
     version: '2.4.0',
     title: 'REQ: Gift card balance check',
     body: 'Customers can check a gift card balance before paying.',
@@ -103,8 +103,11 @@ async function ensurePage(title, text) {
   return { url: `${base}/wiki${page._links.webui}`, id: page.id };
 }
 
-/** Confluence label for a release, as Greenlight expects: "2.4.0" -> "release-2-4-0". */
-const releaseLabel = (name) => `release-${name.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '')}`;
+/** Confluence label for a release, as Greenlight expects: project GL, "2.4.0" -> "release-gl-2-4-0". */
+const slug = (text) => text.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+const releaseLabel = (projectKey, name) => `release-${slug(projectKey)}-${slug(name)}`;
+/** The unqualified label older versions used ("release-2-4-0"): removed so projects do not share pages. */
+const oldReleaseLabel = (name) => `release-${slug(name)}`;
 
 async function ensureLabels(pageId, names) {
   await api('POST', `/wiki/rest/api/content/${pageId}/label`, names.map((name) => ({ prefix: 'global', name })));
@@ -123,7 +126,9 @@ for (const req of REQUIREMENTS) {
   const vid = versionId(req.version);
 
   // Confluence labels (Greenlight's optional Confluence source): requirements + release-x-y-z.
-  await ensureLabels(pageId, ['requirements', releaseLabel(req.version)]);
+  await ensureLabels(pageId, ['requirements', releaseLabel('GL', req.version)]);
+  // Migrate: drop the old unqualified label if an earlier run added it (404 when it is not there).
+  await api('DELETE', `/wiki/rest/api/content/${pageId}/label?name=${encodeURIComponent(oldReleaseLabel(req.version))}`).catch(() => undefined);
 
   // Release related work, category "Requirements" (Greenlight's Jira source).
   const related = (await api('GET', `/rest/api/3/version/${vid}/relatedwork`)) ?? [];

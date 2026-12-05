@@ -72,7 +72,7 @@ describe('loadRequirementDocs (G1)', () => {
 });
 
 describe('Confluence as an optional extra source', () => {
-  const cql = encodeURIComponent('type = page AND label = "requirements" AND label = "release-2-4-0"');
+  const cql = encodeURIComponent('type = page AND label = "requirements" AND label = "release-gl-2-4-0"');
   const searchPath = `/wiki/rest/api/search?cql=${cql}&limit=50`;
   const confluenceResult = {
     _links: { base: 'https://x.atlassian.net/wiki' },
@@ -82,9 +82,13 @@ describe('Confluence as an optional extra source', () => {
     ],
   };
 
-  it('builds the release label Confluence allows', () => {
-    expect(releaseLabel('2.4.0')).toBe('release-2-4-0');
-    expect(releaseLabel(' Q4 Launch (EU) ')).toBe('release-q4-launch-eu');
+  it('builds the release label Confluence allows, qualified by project', () => {
+    expect(releaseLabel('GL', '2.4.0')).toBe('release-gl-2-4-0');
+    expect(releaseLabel('PAY', ' Q4 Launch (EU) ')).toBe('release-pay-q4-launch-eu');
+  });
+
+  it('gives two projects with a release of the same name different labels, so they do not share pages', () => {
+    expect(releaseLabel('GL', '2.4.0')).not.toBe(releaseLabel('GLS', '2.4.0'));
   });
 
   it('merges labelled Confluence pages with related work, counting a page in both only once', async () => {

@@ -39,12 +39,13 @@ export function jiraGetter(as: 'user' | 'app') {
  * for empty bodies); throws with Jira's status on failure.
  */
 export function jiraWriter(as: 'user' | 'app') {
-  return async (method: 'POST' | 'PUT', path: string, body: unknown): Promise<unknown> => {
+  return async (method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<unknown> => {
     const requester = as === 'user' ? api.asUser() : api.asApp();
     const res = await requester.requestJira(assumeTrustedRoute(path), {
       method,
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      // DELETE carries no body.
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const text = await res.text();
     if (!res.ok) throw new Error(`Jira ${res.status} for ${method} ${path.split('?')[0]}: ${text.slice(0, 200)}`);

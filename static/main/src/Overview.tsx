@@ -28,6 +28,7 @@ import {
   type PortfolioRow,
 } from '../../../src/domain/portfolio';
 import type { Release } from '../../../src/domain/types';
+import { SampleSetup } from './SampleSetup';
 import { collectEvidence } from '../../../src/providers/collect';
 import { client, getReleaseState, reviewDecision, saveVerdict } from './api';
 import { ApprovalPill, UserName } from './DecisionPanel';
@@ -187,8 +188,11 @@ export function Overview() {
   const departments = departmentsOf(data.projects);
   const needsCheck = portfolio.rows.filter((r) => !r.verdict || r.verdict.stale).length;
 
+  const nothingYet = portfolio.rows.length === 0 && data.decisions.length === 0;
+
   return (
     <div className="page overview">
+      {nothingYet && <SampleSetup />}
       <header className="row spread header">
         <p className="muted">Upcoming releases, ship decisions and how they turned out, across the projects you can see.</p>
         <div className="row">
@@ -309,7 +313,7 @@ export function Overview() {
                     <div className="small muted">
                       {d.approval?.requiredBecause}{' '}
                       {d.decidedBy === data.accountId
-                        ? 'You made this decision, so someone else must approve it.'
+                        ? 'You made this decision, so someone else must approve it. On a one-person project, a project admin can turn off "Approvers cannot approve their own decisions" in Space settings → Apps → Greenlight.'
                         : 'You are not an approver for this project.'}
                     </div>
                   )}
@@ -597,6 +601,13 @@ export function Overview() {
             ))}
           </ul>
         </section>
+      )}
+
+      {!nothingYet && (
+        <details className="small">
+          <summary>Sample data</summary>
+          <SampleSetup compact />
+        </details>
       )}
     </div>
   );

@@ -156,7 +156,12 @@ export function ReviewBox(props: {
           </div>
         </>
       ) : (
-        isOwn && governance.separateApprover && <p className="small muted">You made this decision, so someone else must approve it.</p>
+        isOwn && governance.separateApprover && (
+          <p className="small muted">
+            You made this decision, so someone else must approve it. On a project with one person, a project admin can
+            turn off &quot;Approvers cannot approve their own decisions&quot; in Space settings → Apps → Greenlight.
+          </p>
+        )
       )}
       {problems.length > 0 && (
         <ul className="plain error small" role="alert">

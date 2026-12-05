@@ -30,7 +30,7 @@ modules:
         function: resolver
       render: native
       title: Greenlight
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      icon: resource:icons;greenlight.svg
   jira:projectSettingsPage:
     - key: greenlight-settings
       resource: settings
@@ -120,11 +120,18 @@ modules:
     - key: greenlight-outcomes
       function: outcomes
       interval: day
+    # Weekly personal data report: tells Atlassian which account ids we store and
+    # erases the ones it reports closed (required for Marketplace apps).
+    - key: greenlight-privacy
+      function: privacy
+      interval: week
   function:
     - key: resolver
       handler: index.handler
     - key: outcomes
       handler: index.outcomesRun
+    - key: privacy
+      handler: index.privacyRun
     - key: mcp-readiness
       handler: index.getReleaseReadiness
     - key: mcp-gaps
@@ -134,6 +141,9 @@ modules:
 resources:
   - key: agent-prompt
     path: resources/agent
+  # The Greenlight logo, used as the issue panel's button icon.
+  - key: icons
+    path: resources/icons
   # Custom UI (React + Vite), built into static/main/build by `npm run build`.
   - key: main
     path: static/main/build
@@ -146,6 +156,14 @@ permissions:
     # Jira: versions, issues, links, users and permission checks (as the viewing user;
     # the daily outcome job reads issues and versions as the app).
     - read:jira-work
+    # Only for the optional "Try with sample data" button, which a Jira administrator
+    # presses to create two sample projects and their releases. Granular scopes, not the
+    # broad manage:jira-configuration / manage:jira-project, so the app cannot change
+    # other project settings.
+    - write:project:jira
+    - read:project:jira
+    - write:project-version:jira
+    - read:project-version:jira
     # Writes, all opt-in and made from explicit buttons: gap-owner comments and fix
     # tickets (as the user), and the decision written to a project property for pipelines.
     - write:jira-work
@@ -157,6 +175,9 @@ permissions:
     - search:confluence
     # App storage: decisions, scope baselines and settings (ids and keys only).
     - storage:app
+    # Weekly personal data report: lists the Atlassian account ids we store so
+    # Atlassian can tell us which accounts were closed.
+    - report:personal-data
     # Teamwork Graph: one scope per object type the queries touch.
     # A missing scope returns empty data rather than an error.
     - read:graph:issue:jira

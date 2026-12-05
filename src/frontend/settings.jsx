@@ -64,7 +64,7 @@ const FIELDS = [
   { name: 'productionEnvNames', label: 'Production environment names', help: 'Comma-separated. Deployments to these environments count as production (G3).' },
   { name: 'scopeCreepPercent', label: 'Scope creep blocker (%)', help: 'Adding more than this share of the frozen scope makes G7 a blocker instead of a warning.' },
   { name: 'outcomeWindowDays', label: 'Outcome window (days)', help: 'After a release ships, a ship decision counts as good if no new bugs, incidents or failed deployments appear for this many days.' },
-  { name: 'requirementLabel', label: 'Requirements category', help: 'Requirement pages for G1 are a release’s Related work links in this category, plus (if Greenlight is installed in Confluence) pages labelled with this category and the release, e.g. requirements + release-2-4-0. Each must be linked from at least one work item in the release.' },
+  { name: 'requirementLabel', label: 'Requirements category', help: 'Requirement pages for G1 are a release’s Related work links in this category, plus (if Greenlight is installed in Confluence) pages labelled with this category and the release, e.g. requirements + release-gl-2-4-0 (project key, then release). Each must be linked from at least one work item in the release.' },
 ];
 
 const fieldBox = xcss({ maxWidth: '480px' });
@@ -205,11 +205,29 @@ const App = () => {
       setProjectKey(key);
       const result = await invoke('getSettings', { projectKey: key });
       setForm(toForm(result.config));
-      setState({ status: 'ready', canEdit: result.canEdit, governance: result.governance, isDev: ctx.environmentType === 'DEVELOPMENT' });
+      setState({ status: 'ready', canEdit: result.canEdit, governance: result.governance, demoAvailable: result.demoAvailable === true });
     })().catch((e) => setState({ status: 'error', message: String(e?.message || e) }));
   }, []);
 
-  // DEMO DATA (development environment only): see src/demo/demoHistory.ts.
+  // DEMO DATA: wipe recorded decisions so the demo can start again.
+  const resetDemo = async () => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const r = await invoke('resetDemoData', { projectKey });
+      const problem = r.propertyErrors?.length ? ` Could not remove some pipeline properties: ${r.propertyErrors[0]}` : '';
+      setNotice({
+        ok: !problem,
+        text: `Removed ${r.decisionsRemoved} decision(s) and ${r.propertiesRemoved} pipeline property(ies) cleared. Releases now start with no decision.${problem}`,
+      });
+    } catch (e) {
+      setNotice({ ok: false, text: String(e?.message || e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // DEMO DATA (demo projects only): see src/demo/demoHistory.ts.
   const seedDemo = async () => {
     setBusy(true);
     setNotice(null);
@@ -297,17 +315,20 @@ const App = () => {
           </Stack>
         </Box>
       ))}
-      {state.canEdit && state.isDev && (
-        <SectionMessage appearance="discovery" title="Demo data (development environment only)">
+      {state.canEdit && state.demoAvailable && (
+        <SectionMessage appearance="discovery" title="Demo data (demo projects only)">
           <Stack space="space.100">
             <Text>
               Loads labelled past ship decisions for releases 2.0.0, 2.1.0 and 2.2.0 and a backdated scope freeze for 2.4.0, for the demo.
-              Outcomes are then computed from real Jira data. Needs the demo projects from scripts/seed-jira.mjs. Not available in production
-              installs.
+              Outcomes are then computed from real Jira data. Shown only in projects created by scripts/seed-jira.mjs (their issues carry the
+              greenlight-demo label), never in a real project.
             </Text>
             <Inline>
               <Button onClick={seedDemo} isDisabled={busy}>
                 Load demo history
+              </Button>
+              <Button onClick={resetDemo} isDisabled={busy}>
+                Reset demo data
               </Button>
             </Inline>
           </Stack>

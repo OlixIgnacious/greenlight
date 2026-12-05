@@ -28,7 +28,7 @@ export interface KeyValueStore {
 /** Baseline plus who froze it (shown in the UI). */
 export interface StoredBaseline extends Baseline {
   frozenBy: string;
-  /** True when written by the development-only demo seeding step. */
+  /** True when written by the demo seeding step. */
   seeded?: boolean;
 }
 
@@ -72,6 +72,20 @@ export class Repository {
   async getBaseline(releaseId: string): Promise<StoredBaseline | undefined> {
     assertKeyPart('release id', releaseId);
     return this.store.get<StoredBaseline>(`baseline:${releaseId}`);
+  }
+
+  /** Every stored scope freeze (personal data reporting). */
+  async listBaselines(): Promise<StoredBaseline[]> {
+    return (await this.store.list<StoredBaseline>('baseline:')).map((r) => r.value);
+  }
+
+  /** When the last personal data report finished (ISO time), if ever. */
+  async getPrivacyLastRun(): Promise<string | undefined> {
+    return this.store.get<string>('privacy:lastRun');
+  }
+
+  async setPrivacyLastRun(at: string): Promise<void> {
+    await this.store.set('privacy:lastRun', at);
   }
 
   async saveBaseline(baseline: StoredBaseline): Promise<void> {
@@ -122,6 +136,25 @@ export class Repository {
 
   async listVerdicts(): Promise<VerdictRecord[]> {
     return (await this.store.list<VerdictRecord>('verdict:')).map((r) => r.value);
+  }
+
+  /**
+   * Forget everything recorded about a project's releases: every decision, each
+   * release's scope freeze and last-seen verdict. Settings and governance are kept.
+   * Used only to reset demo projects. Returns how many decisions were removed.
+   */
+  async clearReleaseState(projectKey: string, releaseIds: string[]): Promise<number> {
+    assertKeyPart('project key', projectKey);
+    const decisions = await this.listProjectDecisions(projectKey);
+    for (const d of decisions) {
+      await this.store.delete(`decision:${d.projectKey}:${d.releaseId}:${d.decidedAt}`);
+    }
+    for (const releaseId of releaseIds) {
+      assertKeyPart('release id', releaseId);
+      await this.store.delete(`baseline:${releaseId}`);
+      await this.store.delete(`verdict:${projectKey}:${releaseId}`);
+    }
+    return decisions.length;
   }
 }
 

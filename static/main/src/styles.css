@@ -208,3 +208,5 @@ textarea { width: 100%; resize: vertical; }
 .gadget-value { font-size: 22px; font-weight: 700; }
 .gadget-list { display: flex; flex-direction: column; gap: 6px; }
 .gadget-list li { border-bottom: 1px solid var(--gl-border); padding-bottom: 6px; gap: 8px; }
+
+.sample--compact { padding: 8px 0; display: flex; flex-direction: column; gap: 8px; }

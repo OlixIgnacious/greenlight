@@ -57,3 +57,15 @@ Thumbs.db
 !.env.example
 scripts/.seed-state.json
 static/main/build/
+
+# Test output and local tooling
+coverage/
+.vitest-cache/
+.claude/
+.vscode/
+npm-debug.log*
+
+# Demo recordings and scratch files (large or personal; the demo video is hosted on YouTube)
+*.gif
+/tmp/
+/scratch/
