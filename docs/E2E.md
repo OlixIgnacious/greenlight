@@ -2,8 +2,8 @@
 
 **Run:** 1 Dec 2026, development environment, app version after commit `a09e1ed` plus the fixes below.
 **Sites:**
-- **Main:** `ashwinisharma0807` — Jira + Confluence, GitHub connected, no Rovo; demo data in GL, PAY, KAN.
-- **Demo:** `one-atlas-ylwk` — Rovo demo site, fresh install, 24 sample projects, no code tool connected.
+- **Main:** `<demo-site>` — Jira + Confluence, GitHub connected, no Rovo; demo data in GL, PAY, KAN.
+- **Demo:** `<rovo-demo-site>` — Rovo demo site, fresh install, 24 sample projects, no code tool connected.
 
 Write actions (comments, fix tickets, decisions) ran on KAN (main) and PLAT (demo) only, so the GL demo data stays as seeded.
 

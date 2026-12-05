@@ -50,7 +50,7 @@ See `docs/E2E.md` for the full run. Design changes from it:
 
 ## 2026-12-01 (G1 + Confluence): Confluence labels as an optional extra source
 
-- Requirement pages now come from **both** the release's Related work (Jira, always) **and**, when Greenlight is also installed in Confluence, pages labelled with the requirements category and the release label (`requirements` + `release-2-4-0` for 2.4.0; Confluence labels can't contain dots or spaces, so anything other than `[a-z0-9_-]` becomes `-`). Found with a CQL search through `requestConfluence` / `api.asUser().requestConfluence` (scope `search:confluence`).
+- Requirement pages now come from **both** the release's Related work (Jira, always) **and**, when Greenlight is also installed in Confluence, pages labelled with the requirements category and the release label (`requirements` + `release-gl-2-4-0` for release 2.4.0 of project GL; the project key is part of the label so two projects with a release of the same name do not share pages; Confluence labels can't contain dots or spaces, so anything other than `[a-z0-9_-]` becomes `-`). Found with a CQL search through `requestConfluence` / `api.asUser().requestConfluence` (scope `search:confluence`).
 - **Optional by design:** if the Confluence call fails (app not installed in Confluence, or no access), the provider uses Related work alone, with no banner. Jira-only installs (judges) work unchanged. G1 is skipped only if both sources fail.
 - The same page from both sources counts once (keyed by Confluence page id). Coverage is still "a release work item links to the page".
 - Verified on GL: added a Confluence-only page "REQ: Gift card balance check" (labels only, linked from GL-16); 2.4.0 requirements covered went from 67% (2/3) to 75% (3/4), and G1 still flags "REQ: Buy now, pay later".
@@ -77,7 +77,7 @@ See `docs/E2E.md` for the full run. Design changes from it:
 - **Same engine as the UI, as the calling user:** backend `ProviderClient` over `api.asUser().requestJira` and `api.asUser().requestTeamworkGraph`, so agents see only what the user may see. Release lookup is by name (case-insensitive), defaulting to the next unreleased version; unknown names return the available releases.
 - **Manifest gotchas:** action descriptions must be 255 characters or fewer, and must be quoted when they contain a colon.
 - **`docs/skill.md`** tells external agents when to call which tool, how to read verdicts and gaps, and not to soften the rule-based verdict or imply a decision.
-- **Verified live (1 Dec, Rovo demo site `one-atlas-ylwk`):** a draft Rovo Studio agent with the three tools answered "Is release Alpha in PLAT safe to ship?" with AMBER, the 4 stale items (with links), "no decisions yet", and the Jira-only explanation. So action handlers **can** call Jira and the Teamwork Graph via `api.asUser()`, and the cloud id lookup works. Screenshot: `docs/rovo-agent-answer.jpg`.
+- **Verified live (1 Dec, Rovo demo site `<rovo-demo-site>`):** a draft Rovo Studio agent with the three tools answered "Is release Alpha in PLAT safe to ship?" with AMBER, the 4 stale items (with links), "no decisions yet", and the Jira-only explanation. So action handlers **can** call Jira and the Teamwork Graph via `api.asUser()`, and the cloud id lookup works. Screenshot: `docs/rovo-agent-answer.jpg`.
 - **Fresh-site check passed on the same site:** PLAT "Alpha" shows AMBER in Jira-only mode with the banner and n/a metrics, and the persisted graph query runs on a second site without errors (risk K2 resolved). Screenshot: `docs/fresh-site-jira-only.jpg`.
 - From 5 Jan 2027, apps with `rovo:mcp` must also define `app.rovo` metadata (after the hackathon; noted for later).
 
@@ -135,3 +135,12 @@ See `docs/E2E.md` for the full run. Design changes from it:
 - **Fresh sites (D2).** Jira-only mode with onboarding; connector sample data only if ahead on 13 Dec.
 - **G1 (D3)** is should-have. **Marketplace (D4)** cut.
 - **Demo code data.** Private repo `OlixIgnacious/greenlight-demo` via GitHub for Atlassian; `.github/workflows/deploy.yml` simulates production deployments (with a `failure` option for outcome signals).
+
+## Dependency advisories (checked 2026-12-05)
+
+`npm audit --omit=dev` reports 10 findings (8 high, 2 moderate). None is in code Greenlight wrote or calls:
+
+- **`@atlaskit/adf-schema` → `@atlaskit/editor-prosemirror` → `prosemirror-view`** (an XSS in paste handling) comes in through `@forge/react` and `@forge/bridge`, Atlassian's own packages. Greenlight has no rich-text editor and never pastes into a ProseMirror view. The only suggested fix is a major downgrade of `@forge/react`, which would break the app, so it is not taken. It clears when Atlassian updates its packages.
+- **`glob` and `minimatch`** (moderate, pattern-matching denial of service) are transitive and only see developer-controlled patterns.
+
+Fixed during this review: `markdown-it` (via `npm audit fix`). Re-run `npm audit --omit=dev` before each release.

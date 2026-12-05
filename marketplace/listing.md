@@ -110,13 +110,13 @@ The same data always gives the same verdict, and AI never decides it.
 
 | Field | Value |
 |---|---|
-| Documentation | [Public URL of the README or a docs page] |
-| Privacy policy | [Public URL of `privacy-policy.md`] |
-| End user terms (EULA) | [Public URL of `eula.md`] |
-| Support | [Public URL of `support.md`] or `[support email]` |
+| Documentation | https://github.com/OlixIgnacious/greenlight#readme (public only once the repository is public) |
+| Privacy policy | https://github.com/OlixIgnacious/greenlight/blob/main/marketplace/privacy-policy.md (public only once the repository is public) |
+| End user terms (EULA) | https://github.com/OlixIgnacious/greenlight/blob/main/marketplace/eula.md (public only once the repository is public) |
+| Support | https://github.com/OlixIgnacious/greenlight/blob/main/marketplace/support.md or `[support email]` |
 | Security contact | `[security email]` |
 
-The repository is private, so these pages need public hosting (for example GitHub Pages or a public Confluence space) before you submit.
+The repository is currently private, so these links work only after it is made public (or the pages are hosted elsewhere, for example GitHub Pages). Marketplace needs them publicly reachable.
 
 ## Privacy and security tab
 
@@ -124,12 +124,12 @@ The answers are in [security-privacy.md](security-privacy.md).
 
 ## Before you submit
 
-- [ ] Deploy to the production environment and install from it.
-- [ ] Move `@forge/bridge` and `@forge/react` from `-next` pre-releases to stable versions.
-- [ ] Replace the issue panel's sample icon with the Greenlight logo.
+- [x] Deploy to the production environment and install from it (done 2026-12-05).
+- [x] Move `@forge/bridge` and `@forge/react` from `-next` pre-releases to stable versions (7.4.0 and 12.6.0).
+- [x] Replace the issue panel's sample icon with the Greenlight logo. (The dashboard gadget thumbnail must be an absolute URL: point it at the hosted logo once the public site exists.)
 - [ ] Decide on pricing; for a paid app, enable licensing and check the license in the app.
-- [ ] Implement personal data reporting for stored account ids (see `security-privacy.md`).
+- [x] Implement personal data reporting for stored account ids (see `security-privacy.md`).
 - [ ] Confirm with Atlassian that apps using the Teamwork Graph API (Preview) can be listed.
-- [ ] Confirm the daily outcome trigger runs (check `forge logs`).
+- [x] Confirm the daily outcome trigger runs (production run on 2026-12-05: 0 errors). Check `forge logs` after the first weekly privacy run too.
 - [ ] Fill in all placeholders and host the legal pages publicly.
 - [ ] Create the Marketplace partner (vendor) profile.

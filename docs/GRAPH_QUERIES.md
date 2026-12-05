@@ -13,7 +13,7 @@ OPTIONAL MATCH (issue)-[:jira_work_item_links_external_deployment]->(d:ExternalD
 RETURN issue, collect(DISTINCT pr) AS pullRequests, collect(DISTINCT d) AS deployments
 ```
 
-Validated in TWG Labs on `ashwinisharma0807` with `["<KAN-1 ARI>"]`: returned KAN-1 with 1 pull request (#1) and 1 production deployment.
+Validated in TWG Labs on `<demo-site>` with `["<KAN-1 ARI>"]`: returned KAN-1 with 1 pull request (#1) and 1 production deployment.
 
 **Registered 30 Nov.** Query key `5b930c4e-7db8-4908-89ba-230936098790` (stored in `src/graphQueries.js`).
 
@@ -64,12 +64,12 @@ Consequence: with GitHub for Atlassian data, PRs and deployments are linked to *
 
 ## Test data
 
-- Site `ashwinisharma0807.atlassian.net`, issue **KAN-1** (issue id `10000`), ARI `ari:cloud:jira:a2f6c688-99e0-4d3f-a2d8-e93dfc94b053:issue/10000`.
+- Site `<demo-site>.atlassian.net`, issue **KAN-1** (issue id `10000`), ARI `ari:cloud:jira:a2f6c688-99e0-4d3f-a2d8-e93dfc94b053:issue/10000`.
 - Repo `OlixIgnacious/greenlight-demo`: PR #1 merged 30 Nov, shipped by the "Deploy" workflow to `production` (run 46480425434, success).
 
 ## How to register Q1 (you, as the app contributor)
 
-1. In TWG Labs (https://teamwork-graph.atlassian.com/query-builder), with site **ashwinisharma0807** selected, the editor holds Q1 and a `$issueAris` parameter of type List.
+1. In TWG Labs (https://teamwork-graph.atlassian.com/query-builder), with site **<demo-site>** selected, the editor holds Q1 and a `$issueAris` parameter of type List.
 2. Click **Save query** and register it against the Forge app **greenlight** (app id `6181f869-9fb9-4630-b63e-995ddecc0518`), name `greenlight_releaseDevArtifacts`, parameter `issueAris` (List, required).
 3. Paste the returned `queryKey` into the chat. Allow about a minute before the app can run it.
 

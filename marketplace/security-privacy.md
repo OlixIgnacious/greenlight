@@ -30,7 +30,7 @@ These are the answers for the Marketplace **Privacy & Security** tab, taken from
 | How long is data kept? | Until it is deleted or the app is uninstalled. Decisions are kept on purpose, to build calibration history. |
 | What happens on uninstall? | Atlassian deletes the app's Forge storage under its Forge data retention policy. The project property stays in Jira until an admin removes it. |
 | Can customers ask for deletion? | Yes, through [support email]. Project settings can be reset in the app. |
-| GDPR / account closure | **TODO before listing:** implement Atlassian's personal data reporting for stored account ids. This needs the `report:personal-data` scope, a scheduled report through `/app/report-accounts/`, and erasing or anonymising `decidedBy`, `frozenBy`, `approval.reviewedBy` and the decider / approver lists when Atlassian says to. |
+| GDPR / account closure | **Implemented.** A weekly scheduled trigger (`greenlight-privacy`, scope `report:personal-data`) reports every stored account id to Atlassian's personal data reporting API. For accounts Atlassian reports closed, Greenlight replaces the id with a fixed placeholder in decisions, approvals and scope freezes (`decidedBy`, `frozenBy`, `approval.reviewedBy`) and removes it from the decision-maker and approver lists. Free-text decision reasons and approval notes are written by users and are not searched; they are removed when the app is uninstalled. Covered by unit tests (`test/privacy.test.ts`). |
 
 ## Security
 

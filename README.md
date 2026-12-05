@@ -12,7 +12,7 @@ Greenlight answers that question from connected context across Jira, the Atlassi
 ![Teamwork Graph](https://img.shields.io/badge/Teamwork%20Graph-persisted%20Cypher-6554C0)
 ![Rovo](https://img.shields.io/badge/Rovo-agent%20%2B%20MCP%20tools-8F7EE7)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-129%20passing-2EA44F)
+![Tests](https://img.shields.io/badge/tests-139%20passing-2EA44F)
 ![Egress](https://img.shields.io/badge/egress-none-2EA44F)
 
 *Built for Atlassian Codegeist 2026: Apps for Software Teams*
@@ -75,6 +75,7 @@ Every release ends with someone asking *"can we ship?"* Today the answer comes f
 | **Act on gaps** | **Notify owners** (one comment per affected issue, @-mentioning the assignee), **Create fix ticket** (a linked task in the release), **write the decision back to Jira** for deploy pipelines. |
 | **Everywhere you work** | Project page, company-wide overview, issue panel ("this issue is blocking another team's release"), a bundled **Rovo agent**, and **MCP tools** for any agent. |
 | **Releases or epics** | Check a Jira fix version, or an open epic and its children. |
+| **Self-serve sample data** | One button creates two sample projects (a checkout team and the payments team that blocks it), five releases and past decisions, so a new site sees a Red release in about a minute. Jira-only, needs a Jira administrator. |
 | **Honest about missing data** | Jira-only mode when no code tool is connected, "first 500 of N items" on huge releases, and "checks that could not run" listed with reasons. |
 
 ![History and calibration](docs/history-calibration.jpg)
@@ -178,7 +179,7 @@ sequenceDiagram
         UI->>J: Work items in the fix version (paged, up to 500)
         UI->>G: Persisted query: PRs and deployments (batches of 25)
         UI->>J: Related work (Requirements) and issue web links
-        UI->>C: Pages labelled requirements + release-2-4-0 (optional)
+        UI->>C: Pages labelled requirements + release-gl-2-4-0 (optional)
     end
     UI->>UI: Rule engine → gaps, verdict, metrics, graph
     UI-->>PM: Verdict, evidence graph, gaps
@@ -212,7 +213,7 @@ stateDiagram-v2
 |---|---|---|
 | Releases, work items, statuses, issue links, changelog | Jira REST | User |
 | Pull requests and deployments per work item | Teamwork Graph: persisted Cypher query `greenlight_releaseDevArtifacts` | User (the graph is user-only) |
-| Requirement pages (G1) | Release *Related work* in the Requirements category, plus (optional) Confluence pages labelled `requirements` + `release-<name>` | User |
+| Requirement pages (G1) | Release *Related work* in the Requirements category, plus (optional) Confluence pages labelled `requirements` + `release-<projectkey>-<name>` (for example `release-gl-2-4-0`) | User |
 | Decisions and approvals, scope freezes, settings, last verdict per release (counts and blocking project keys), notification log | Forge key-value storage | App |
 | Outcome signals | Jira bugs and incidents (daily job); failed or rolled-back deployments (on view) | App / User |
 
@@ -249,6 +250,13 @@ forge install --non-interactive --site <site>.atlassian.net --product confluence
 ```
 
 > Run `npm run build` (or `npm run check`) before every `forge deploy`, so `static/main/build` is current.
+
+**First-run tips for a new site (for example, a judge's):**
+- **Open the project page:** in a Jira project, open the **Greenlight** tab. The company-wide overview is under **Apps → Greenlight overview**.
+- **Show the issue panel:** Jira hides a newly installed app's issue panel by default. On a work item, click the **Apps** icon under the title and choose **Greenlight**. Once opened it stays visible for everyone on that issue.
+- **Approvals on a one-person site:** by default nobody can approve their own decision. If you are the only person, go to **Space settings → Apps → Greenlight → Decision approvals** and turn off *Approvers cannot approve their own decisions*, then approve from the release page or the overview.
+- **Try it with sample data:** on **Apps → Greenlight overview**, open **Sample data** and press **Create sample projects** (Jira administrator, about a minute). It creates two small projects with a Red release 2.4.0 and past decisions, no GitHub or script needed. See [docs/JUDGES.md](docs/JUDGES.md) for a guided tour.
+- **Empty History:** without sample data a fresh install shows an empty History tab until decisions are recorded.
 
 **One-time Teamwork Graph setup.** New Forge apps can't send raw Cypher. Register the persisted query against your app in the [Teamwork Graph query builder](https://teamwork-graph.atlassian.com/query-builder), then put its key in `src/graphQueries.ts`. The steps are in [docs/GRAPH_QUERIES.md](docs/GRAPH_QUERIES.md).
 
@@ -359,7 +367,7 @@ node scripts/seed-github.mjs         # branches, PRs, production deployments in 
 node scripts/seed-requirements.mjs   # Confluence requirement pages: Related work + labels
 ```
 
-Then, in the **development** install, open **GL → Space settings → Apps → Greenlight → Load demo history**. This writes past decisions and a scope freeze, each labelled "Seeded demo data". It refuses to run in any other environment, and the outcomes are computed from real Jira data, not seeded.
+Then open **GL → Space settings → Apps → Greenlight → Load demo history** (any environment). This writes past decisions and a scope freeze, each labelled "Seeded demo data". The button appears only in projects whose issues carry the `greenlight-demo` label (which the seed script adds), so a real project can never receive it, and the outcomes are computed from real Jira data, not seeded.
 
 | Release | Expected |
 |---|---|
@@ -370,7 +378,7 @@ Then, in the **development** install, open **GL → Space settings → Apps → 
 ## Development and testing
 
 ```bash
-npm test             # 129 Vitest unit tests
+npm test             # 139 Vitest unit tests
 npm run typecheck    # tsc --noEmit (strict)
 npm run lint         # ESLint
 npm run build        # Custom UI
@@ -405,7 +413,7 @@ greenlight/
 │   ├── mcp/              Rovo / MCP actions
 │   ├── triggers/         daily outcome job
 │   ├── frontend/         UI Kit issue panel and settings page
-│   └── demo/             development-only demo history
+│   └── demo/             demo history (demo projects only)
 ├── static/main/          Custom UI: project page, overview and dashboard gadget (React + Vite)
 ├── resources/agent/      Rovo agent prompt
 ├── scripts/              seed scripts and the check-ship CI gate
@@ -436,7 +444,6 @@ The images are generated from SVG sources and cropped screenshots by `python3 ma
 - host the legal pages publicly
 - deploy to production
 - move to stable Forge packages
-- add personal data reporting for stored account ids
 - confirm with Atlassian that Teamwork Graph (Preview) apps can be listed
 
 The full checklist is at the end of [listing.md](marketplace/listing.md#before-you-submit).
