@@ -75,7 +75,7 @@ Deterministic rules with honest degradation earn more trust than a clever summar
 
 ## What's next
 
-Requirement pages as nodes in the graph, commit-level "merged but not deployed" through a graph connector, approval chains, opt-in digests to gap owners, and a Marketplace listing.
+Requirement pages as nodes in the evidence graph, commit-level "merged but not deployed" through a graph connector or the DevOps APIs, approval chains with several approvers, opt-in Slack or email digests to gap owners, release comparison and calibration trends over time, and an Atlassian Marketplace listing.
 
 ## Instructions for judges (paste into the testing-instructions field)
 
