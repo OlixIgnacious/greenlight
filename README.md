@@ -467,6 +467,12 @@ The full checklist is at the end of [listing.md](marketplace/listing.md#before-y
 
 ---
 
+## License
+
+[MIT](LICENSE)
+
+---
+
 <div align="center">
 <sub>Greenlight: ship on evidence, not gut feel.</sub>
 </div>
