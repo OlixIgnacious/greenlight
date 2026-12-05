@@ -10,7 +10,7 @@ Paste each section into the matching field of "Enter a Submission". Everything n
 | Tagline (60 characters) | Ship on evidence: a verdict, a decision, a track record |
 | Category | Apps for Software Teams |
 | Bonus prizes | Best apps with Teamwork Graph integration · Best Agents (Rovo) |
-| Video (public YouTube, 3:06) | https://youtu.be/r7owDXsyxJw |
+| Video (public YouTube, 3:06) | https://youtu.be/NBywh3j3dI4 |
 | Installation link | https://github.com/OlixIgnacious/greenlight#install (short; the Devpost field rejects the long signed link) |
 | Source code | https://github.com/OlixIgnacious/greenlight (public, MIT) |
 | Built with | Atlassian Forge, Jira, Teamwork Graph, Rovo agent, Confluence (optional), TypeScript, React, Vite, Vitest |
@@ -22,7 +22,7 @@ Paste each section into the matching field of "Enter a Submission". Everything n
 | Install Greenlight on your Jira site | https://github.com/OlixIgnacious/greenlight#install |
 | Source code (MIT) | https://github.com/OlixIgnacious/greenlight |
 | Judge guide (10-minute tour) | https://github.com/OlixIgnacious/greenlight/blob/main/docs/JUDGES.md |
-| Demo video | https://youtu.be/r7owDXsyxJw |
+| Demo video | https://youtu.be/NBywh3j3dI4 |
 
 ## "Built with" tags (limit 25)
 
