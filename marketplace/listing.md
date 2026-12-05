@@ -110,13 +110,13 @@ The same data always gives the same verdict, and AI never decides it.
 
 | Field | Value |
 |---|---|
-| Documentation | https://github.com/OlixIgnacious/greenlight#readme (public only once the repository is public) |
-| Privacy policy | https://github.com/OlixIgnacious/greenlight/blob/main/marketplace/privacy-policy.md (public only once the repository is public) |
-| End user terms (EULA) | https://github.com/OlixIgnacious/greenlight/blob/main/marketplace/eula.md (public only once the repository is public) |
+| Documentation | https://github.com/OlixIgnacious/greenlight#readme |
+| Privacy policy | https://github.com/OlixIgnacious/greenlight/blob/main/marketplace/privacy-policy.md |
+| End user terms (EULA) | https://github.com/OlixIgnacious/greenlight/blob/main/marketplace/eula.md |
 | Support | https://github.com/OlixIgnacious/greenlight/blob/main/marketplace/support.md or `[support email]` |
 | Security contact | `[security email]` |
 
-The repository is currently private, so these links work only after it is made public (or the pages are hosted elsewhere, for example GitHub Pages). Marketplace needs them publicly reachable.
+The repository is public, so these GitHub links are reachable without signing in. Marketplace needs them publicly reachable; move them to your own site (for example GitHub Pages) if you prefer branded URLs.
 
 ## Privacy and security tab
 

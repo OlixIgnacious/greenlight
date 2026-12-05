@@ -8,8 +8,8 @@ Copy each section into the matching field of the Devpost "Enter a Submission" fo
 |---|---|
 | Demo video (public YouTube, under 5 minutes) | **[YouTube URL, after upload]** |
 | Installation link for judges | **[Generate in the developer console → Distribution → "Start sharing your app"]**<br>https://developer.atlassian.com/console/myapps/6181f869-9fb9-4630-b63e-995ddecc0518/manage/distribution |
-| Judge instructions (also paste into the Devpost "instructions" field) | https://github.com/OlixIgnacious/greenlight/blob/main/docs/JUDGES.md *(works only once the repository is public; the same text is in this file)* |
-| Source code | https://github.com/OlixIgnacious/greenlight *(currently private)* |
+| Judge instructions (also paste into the Devpost "instructions" field) | https://github.com/OlixIgnacious/greenlight/blob/main/docs/JUDGES.md |
+| Source code | https://github.com/OlixIgnacious/greenlight (public) |
 | Documentation (README) | https://github.com/OlixIgnacious/greenlight#readme |
 | Privacy policy | https://github.com/OlixIgnacious/greenlight/blob/main/marketplace/privacy-policy.md |
 | End user terms | https://github.com/OlixIgnacious/greenlight/blob/main/marketplace/eula.md |
