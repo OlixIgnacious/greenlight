@@ -1,8 +1,8 @@
 # Greenlight support
 
 **Support:** open an issue at https://github.com/OlixIgnacious/greenlight/issues
-**Security issues:** [security email] (please do not post them publicly)
-**Documentation:** [documentation URL]
+**Security issues:** open an issue at https://github.com/OlixIgnacious/greenlight/issues asking for a private contact, without any details of the problem (please do not post vulnerability details publicly)
+**Documentation:** https://github.com/OlixIgnacious/greenlight#readme
 
 ## Getting help
 
@@ -14,7 +14,7 @@ Email us with:
 
 **Never send passwords or API tokens.**
 
-We aim to reply within [2] business days ([time zone] business hours). This is a goal, not a guaranteed service level.
+We aim to reply within 2 business days. This is a goal, not a guaranteed service level.
 
 ## Common questions
 

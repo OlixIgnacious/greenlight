@@ -3,7 +3,6 @@
 This is the copy and assets for the Atlassian Marketplace listing form. Before submitting, fill in the placeholders in square brackets in all files in this folder:
 - `[Vendor name]`
 - `[support email]`
-- `[security email]`
 - `[website]`
 - `[governing law]`
 - `[effective date]`
@@ -114,7 +113,7 @@ The same data always gives the same verdict, and AI never decides it.
 | Privacy policy | https://github.com/OlixIgnacious/greenlight/blob/main/marketplace/privacy-policy.md |
 | End user terms (EULA) | https://github.com/OlixIgnacious/greenlight/blob/main/marketplace/eula.md |
 | Support | https://github.com/OlixIgnacious/greenlight/blob/main/marketplace/support.md or `[support email]` |
-| Security contact | `[security email]` |
+| Security contact | Open an issue at https://github.com/OlixIgnacious/greenlight/issues asking for a private contact |
 
 The repository is public, so these GitHub links are reachable without signing in. Marketplace needs them publicly reachable; move them to your own site (for example GitHub Pages) if you prefer branded URLs.
 

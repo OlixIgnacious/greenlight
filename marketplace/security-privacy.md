@@ -42,7 +42,7 @@ These are the answers for the Marketplace **Privacy & Security** tab, taken from
 | Third parties / sub-processors | **None** other than Atlassian. |
 | Content Security Policy | Forge default. No inline styles, no remote scripts, and all assets are bundled. |
 | Input validation | Storage key parts are checked against an allow-list pattern (`assertKeyPart`), reason length is capped, and the verdict, decision kind and severity are validated on the server. |
-| Vulnerability disclosure contact | [security email] |
+| Vulnerability disclosure contact | Open an issue at https://github.com/OlixIgnacious/greenlight/issues asking for a private contact; no details in public |
 | Security program participation | [Marketplace Bug Bounty: yes / no] |
 | Compliance certifications (SOC 2, ISO 27001) | **None.** |
 | Data Processing Addendum (DPA) | [Available on request / not available] |
