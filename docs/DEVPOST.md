@@ -9,15 +9,15 @@ Paste each section into the matching field of "Enter a Submission". Items in **[
 | Project name | Greenlight |
 | Tagline (60 characters) | Ship on evidence: a verdict, a decision, a track record |
 | Category | Apps for Software Teams |
-| Bonus prizes | Best apps with Teamwork Graph integration · Best Agents (Rovo) · Best app with Atlassian MCP |
+| Bonus prizes | Best apps with Teamwork Graph integration · Best Agents (Rovo) |
 | Video (public YouTube, 3:08) | **[YouTube URL]** |
 | Installation link | **[from the developer console: Distribution → "Start sharing your app"]** (console page: https://developer.atlassian.com/console/myapps/6181f869-9fb9-4630-b63e-995ddecc0518/manage/distribution) |
 | Source code | https://github.com/OlixIgnacious/greenlight (public, MIT) |
-| Built with | Atlassian Forge, Jira, Teamwork Graph, Rovo (agent and MCP), Confluence (optional), TypeScript, React, Vite, Vitest |
+| Built with | Atlassian Forge, Jira, Teamwork Graph, Rovo agent, Confluence (optional), TypeScript, React, Vite, Vitest |
 
 ## Elevator pitch (one paragraph)
 
-Every release ends with the question "can we ship?", and the answer usually comes from a meeting, a checklist and an hour of clicking through Jira, code and CI. Greenlight answers it from connected evidence: a deterministic Red, Amber or Green verdict for a Jira release, an evidence graph that shows exactly where the risk is, a recorded Go / No-go decision with approvals, and, after release, a check on whether the call was right. It runs entirely on Atlassian, works from the project page, the issue view, a Rovo agent and MCP tools, and gives a pipeline a gate it can trust.
+Every release ends with the question "can we ship?", and the answer usually comes from a meeting, a checklist and an hour of clicking through Jira, code and CI. Greenlight answers it from connected evidence: a deterministic Red, Amber or Green verdict for a Jira release, an evidence graph that shows exactly where the risk is, a recorded Go / No-go decision with approvals, and, after release, a check on whether the call was right. It runs entirely on Atlassian, works from the project page, the issue view and a Rovo agent, and gives a pipeline a gate it can trust.
 
 ## Inspiration
 
@@ -34,7 +34,7 @@ Greenlight closes the loop: **evidence → verdict → decision → outcome → 
 - **A gate for your pipeline.** `check-ship` exits 1 while a decision waits or is missing, and 0 only once the decision allows shipping.
 - **Overview for leaders** (and a Jira dashboard gadget): upcoming releases and verdicts, who is blocking whom between teams, decisions waiting for approval, what shipped recently and how it went, and decision quality per department and per quarter.
 - **Outcome tracking and calibration.** After release, new bugs, incidents and failed or rolled-back deployments mark a decision bad; a clean window marks it good. The History view shows how often decisions on Green, Amber and Red went well, and what happened when the team shipped against Red.
-- **Works where you work.** Project page, issue panel (which also warns when an item is blocking another team's release), a Rovo agent, and read-only MCP tools for any agent.
+- **Works where you work.** Project page, issue panel (which also warns when an item is blocking another team's release), and a Rovo agent.
 - **Honest about missing data.** With no code tool connected, Greenlight runs its Jira checks and lists the checks it skipped. It never turns missing data into a false gap or a false pass.
 - **Try it in a minute.** One button creates two sample projects, a messy release, past decisions and a cross-team blocker, with no scripts and no code tool.
 
@@ -44,7 +44,7 @@ Forge, in TypeScript (strict). The rule engine is pure functions, covered by 143
 
 ### How it meets the technology requirement
 
-- **Forge modules:** `jira:projectPage`, `jira:globalPage`, `jira:dashboardGadget`, `jira:issuePanel`, `jira:projectSettingsPage`, `rovo:agent`, `rovo:mcp`, three `action` modules and two `scheduledTrigger` modules.
+- **Forge modules:** `jira:projectPage`, `jira:globalPage`, `jira:dashboardGadget`, `jira:issuePanel`, `jira:projectSettingsPage`, `rovo:agent`, three `action` modules and two `scheduledTrigger` modules.
 - **Runs on Atlassian.** No egress, no external AI and no external storage.
 - **Jira:** releases, work items, links and permission checks through the REST API, as the viewing user, so Jira permissions are respected.
 - **Teamwork Graph:** a persisted Cypher query (`greenlight_releaseDevArtifacts`) returns each work item's pull requests and deployments, read as the viewing user in batches of 25 and combined with Jira data. This is what turns "is it merged?" into "is it in production?".
@@ -56,7 +56,6 @@ Forge, in TypeScript (strict). The rule engine is pure functions, covered by 143
 
 **Best Agents (Rovo).** A bundled `rovo:agent` named Greenlight is built on three reusable `action` modules (`get-release-readiness`, `list-release-gaps`, `get-decision-history`). From a release page you can ask "What is blocking this release?" and the agent reads the page, calls the tool and answers with the verdict, the blockers and a link to each item, and says plainly what it could not check. It explains a decision but cannot make one: recording decisions is not exposed to agents, on purpose.
 
-**Best app with Atlassian MCP.** A `rovo:mcp` module exposes the same three tools to any MCP client, with a `skill.md` that tells external agents when and how to call them. They are read-only and run as the calling user.
 
 ## Challenges
 
